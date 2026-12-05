@@ -1,9 +1,9 @@
 {
   "iceCottonCentsPerLb": 86.92,
-  "usdInr": 92.96,
-  "eurInr": 100.68,
-  "brentCrude": 91.44,
-  "lastUpdated": "2026-12-05T00:22:08.543Z",
+  "usdInr": 92.98,
+  "eurInr": 100.65,
+  "brentCrude": 91.63,
+  "lastUpdated": "2026-12-05T09:57:19.477Z",
   "source": "yahoo-CTZ26.NYB",
   "erSource": "yahoo-finance-live",
   "note": "Auto-updated 3x daily (6:30 AM, 12:30 PM, 4:30 PM IST) by GitHub Actions."
