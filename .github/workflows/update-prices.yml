@@ -11,6 +11,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: 'update-prices'
+  cancel-in-progress: false
+
 jobs:
   update-prices:
     runs-on: ubuntu-latest
@@ -43,7 +47,7 @@ jobs:
           node-version: 22
           cache: 'npm'
 
-      - name: Fetch live ICE Cotton & Exchange Rate prices (Python & Node)
+      - name: Fetch live ICE Cotton, TradingEconomics & Exchange Rate prices
         run: |
           python scripts/fetch_prices.py
           node scripts/update-prices.cjs
@@ -55,6 +59,7 @@ jobs:
             echo "No price changes to commit"
           else
             git commit -m "chore: auto-update market prices $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main
             git push origin main
             echo "✅ Prices committed and pushed"
           fi

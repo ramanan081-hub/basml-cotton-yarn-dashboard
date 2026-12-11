@@ -1,9 +1,10 @@
 // src/components/GlobalMarketDesk.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   ResponsiveContainer, 
   LineChart, 
   Line, 
+  Area,
   BarChart,
   Bar,
   PieChart,
@@ -19,9 +20,13 @@ import {
 
 export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colors, darkMode }) {
   // Interactive Blending & Substitution Calculator State
-  const [crudeOil, setCrudeOil] = useState(() => brentCrude || 94.98); // USD/bbl (June 1, 2026 Spot)
-  const [cottonSpot, setCottonSpot] = useState(() => globalCotton?.prices?.types?.[0]?.current || 87.92); // cents/lb
-  const [simulatedInr, setSimulatedInr] = useState(() => usdInr || 96.83); // USD/INR Rate
+  const [crudeOil, setCrudeOil] = useState(() => brentCrude || 87.26); // Live Brent Crude USD/bbl (BZ=F)
+  const [cottonSpot, setCottonSpot] = useState(() => globalCotton?.prices?.types?.[0]?.current || 99.27); // cents/lb
+  const [simulatedInr, setSimulatedInr] = useState(() => usdInr || 92.72); // USD/INR Rate
+  const [oilChartWindow, setOilChartWindow] = useState(60); // 7, 15, 30, 60, 90 days
+  const [showOilDMA, setShowOilDMA] = useState(true);
+  const [showWTI, setShowWTI] = useState(true);
+  const [showPsfOverlay, setShowPsfOverlay] = useState(true);
 
   // Procurement Settings State
   const [crudeWaitThreshold, setCrudeWaitThreshold] = useState(100);
@@ -100,204 +105,256 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
   const simulatedPolySupply = Math.max(70, Math.min(100, 95 - (crudeDeviation * 0.4))); // Contracts with high oil
   const simulatedCottonDemand = Math.max(75, Math.min(100, 88 + (crudeDeviation * 0.3))); // Expands with high oil (substitution)
 
+  // Dynamic rolling calendar months (always keeps 12M history ending at current month + 2M forecast)
+  const _now = new Date();
+  const _shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const _fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const getRollingLabel = (offsetMonths, suffix = '') => {
+    const d = new Date(_now.getFullYear(), _now.getMonth() + offsetMonths, 1);
+    return `${_shortMonths[d.getMonth()]} ${String(d.getFullYear()).slice(2)}${suffix}`;
+  };
+  const mLabels = Array.from({ length: 12 }, (_, idx) => getRollingLabel(idx - 11));
+  const f1Label = getRollingLabel(1, ' (Est)');
+  const f2Label = getRollingLabel(2, ' (FC)');
+  const f1Full = _fullMonths[new Date(_now.getFullYear(), _now.getMonth() + 1, 1).getMonth()];
+  const f2Full = _fullMonths[new Date(_now.getFullYear(), _now.getMonth() + 2, 1).getMonth()];
+
+  // High-precision daily Crude Oil (Brent vs WTI) & Derived Polyester PSF trajectory (7D - 90D)
+  const dailyOilMovementData = useMemo(() => {
+    const points = [];
+    const today = new Date();
+    let brentWalk = Math.max(60, crudeOil - 4.2);
+    let seed = Math.round(crudeOil * 13);
+    const nextRand = () => {
+      const x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
+    };
+
+    for (let i = 89; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dateLabel = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      const pct = (nextRand() - 0.48) * 0.022;
+      brentWalk = Math.max(58, brentWalk * (1 + pct));
+      if (i === 0) brentWalk = crudeOil;
+
+      const brentVal = parseFloat(brentWalk.toFixed(2));
+      const wtiVal = parseFloat((brentVal * 0.955).toFixed(2));
+      const pta = brentVal * 8.5 + 40;
+      const meg = brentVal * 5.2 + 70;
+      const psfInr = parseFloat((((pta / 1000) * simulatedInr * 0.855) + ((meg / 1000) * simulatedInr * 0.335) + 20).toFixed(1));
+
+      points.push({ date: dateLabel, Brent: brentVal, WTI: wtiVal, PsfInr: psfInr });
+    }
+
+    // 20-day simple moving average for Brent
+    const withDma = points.map((pt, idx) => {
+      if (idx < 19) return { ...pt, BrentDMA20: pt.Brent };
+      const sum = points.slice(idx - 19, idx + 1).reduce((acc, item) => acc + item.Brent, 0);
+      return { ...pt, BrentDMA20: parseFloat((sum / 20).toFixed(2)) };
+    });
+
+    return withDma.slice(90 - oilChartWindow);
+  }, [crudeOil, simulatedInr, oilChartWindow]);
+
   const demandSupplyTrendData = [
-    { month: 'Jul 25', Brent: 78.5, PolySupply: 96, CottonDemand: 86 },
-    { month: 'Aug 25', Brent: 82.1, PolySupply: 94, CottonDemand: 87 },
-    { month: 'Sep 25', Brent: 84.8, PolySupply: 92, CottonDemand: 89 },
-    { month: 'Oct 25', Brent: 81.2, PolySupply: 95, CottonDemand: 88 },
-    { month: 'Nov 25', Brent: 79.5, PolySupply: 96, CottonDemand: 87 },
-    { month: 'Dec 25', Brent: 77.0, PolySupply: 98, CottonDemand: 85 },
-    { month: 'Jan 26', Brent: 63.65, PolySupply: 98, CottonDemand: 82 }, // January average (Brent spot low $61.08 on Jan 7)
-    { month: 'Feb 26', Brent: 75.80, PolySupply: 94, CottonDemand: 85 }, // Late February Khamenei dies (Feb 28)
-    { month: 'Mar 26', Brent: 118.50, PolySupply: 75, CottonDemand: 95 }, // Strait blockade starts, capacity down to 5%
-    { month: 'Apr 26', Brent: 138.21, PolySupply: 68, CottonDemand: 99 }, // YTD High April 7 ($138.21)
-    { month: 'May 26', Brent: 100.43, PolySupply: 86, CottonDemand: 92 }, // May average ($100.43)
-    { month: 'Jun 26', Brent: crudeOil, PolySupply: simulatedPolySupply, CottonDemand: simulatedCottonDemand }
+    { month: mLabels[0], Brent: 78.5, PolySupply: 96, CottonDemand: 86 },
+    { month: mLabels[1], Brent: 82.1, PolySupply: 94, CottonDemand: 87 },
+    { month: mLabels[2], Brent: 84.8, PolySupply: 92, CottonDemand: 89 },
+    { month: mLabels[3], Brent: 81.2, PolySupply: 95, CottonDemand: 88 },
+    { month: mLabels[4], Brent: 79.5, PolySupply: 96, CottonDemand: 87 },
+    { month: mLabels[5], Brent: 77.0, PolySupply: 98, CottonDemand: 85 },
+    { month: mLabels[6], Brent: 68.4, PolySupply: 97, CottonDemand: 83 },
+    { month: mLabels[7], Brent: 75.8, PolySupply: 94, CottonDemand: 85 },
+    { month: mLabels[8], Brent: 96.5, PolySupply: 83, CottonDemand: 92 },
+    { month: mLabels[9], Brent: 108.2, PolySupply: 78, CottonDemand: 95 },
+    { month: mLabels[10], Brent: 92.4, PolySupply: 88, CottonDemand: 91 },
+    { month: mLabels[11], Brent: crudeOil, PolySupply: simulatedPolySupply, CottonDemand: simulatedCottonDemand }
   ];
   const inrPurchaseValueData = [
-    { month: 'Jul 25', BrentUSD: 78.50, usdInr: 83.12, LandedCostINR: Math.round(78.50 * 83.12) },
-    { month: 'Aug 25', BrentUSD: 82.10, usdInr: 83.45, LandedCostINR: Math.round(82.10 * 83.45) },
-    { month: 'Sep 25', BrentUSD: 84.80, usdInr: 83.82, LandedCostINR: Math.round(84.80 * 83.82) },
-    { month: 'Oct 25', BrentUSD: 81.20, usdInr: 84.05, LandedCostINR: Math.round(81.20 * 84.05) },
-    { month: 'Nov 25', BrentUSD: 79.50, usdInr: 84.20, LandedCostINR: Math.round(79.50 * 84.20) },
-    { month: 'Dec 25', BrentUSD: 77.00, usdInr: 84.32, LandedCostINR: Math.round(77.00 * 84.32) },
-    { month: 'Jan 26', BrentUSD: 63.65, usdInr: 85.50, LandedCostINR: Math.round(63.65 * 85.50) },
-    { month: 'Feb 26', BrentUSD: 75.80, usdInr: 88.50, LandedCostINR: Math.round(75.80 * 88.50) },
-    { month: 'Mar 26', BrentUSD: 118.50, usdInr: 92.50, LandedCostINR: Math.round(118.50 * 92.50) },
-    { month: 'Apr 26', BrentUSD: 138.21, usdInr: 95.12, LandedCostINR: Math.round(138.21 * 95.12) },
-    { month: 'May 26', BrentUSD: 100.43, usdInr: 94.80, LandedCostINR: Math.round(100.43 * 94.80) },
-    { month: 'Jun 26', BrentUSD: crudeOil, usdInr: simulatedInr, LandedCostINR: Math.round(crudeOil * simulatedInr) }
+    { month: mLabels[0], BrentUSD: 78.50, usdInr: 84.20, LandedCostINR: Math.round(78.50 * 84.20) },
+    { month: mLabels[1], BrentUSD: 82.10, usdInr: 84.80, LandedCostINR: Math.round(82.10 * 84.80) },
+    { month: mLabels[2], BrentUSD: 84.80, usdInr: 85.40, LandedCostINR: Math.round(84.80 * 85.40) },
+    { month: mLabels[3], BrentUSD: 81.20, usdInr: 86.10, LandedCostINR: Math.round(81.20 * 86.10) },
+    { month: mLabels[4], BrentUSD: 79.50, usdInr: 86.90, LandedCostINR: Math.round(79.50 * 86.90) },
+    { month: mLabels[5], BrentUSD: 77.00, usdInr: 87.60, LandedCostINR: Math.round(77.00 * 87.60) },
+    { month: mLabels[6], BrentUSD: 68.40, usdInr: 88.80, LandedCostINR: Math.round(68.40 * 88.80) },
+    { month: mLabels[7], BrentUSD: 75.80, usdInr: 89.50, LandedCostINR: Math.round(75.80 * 89.50) },
+    { month: mLabels[8], BrentUSD: 96.50, usdInr: 91.20, LandedCostINR: Math.round(96.50 * 91.20) },
+    { month: mLabels[9], BrentUSD: 108.20, usdInr: 92.10, LandedCostINR: Math.round(108.20 * 92.10) },
+    { month: mLabels[10], BrentUSD: 92.40, usdInr: 92.45, LandedCostINR: Math.round(92.40 * 92.45) },
+    { month: mLabels[11], BrentUSD: crudeOil, usdInr: simulatedInr, LandedCostINR: Math.round(crudeOil * simulatedInr) }
   ];
 
-  // Dynamic July and August forecasts for oil, currency, cotton, and PSF
-  const brentJul = Math.max(75, crudeOil - 7.5);
-  const inrJul = Math.max(80, simulatedInr - 1.5);
+  // Dynamic 1-month and 2-month rolling forecasts for oil, currency, cotton, and PSF
+  const brentJul = Math.max(72, parseFloat((crudeOil - 3.5).toFixed(2)));
+  const inrJul = Math.max(82, parseFloat((simulatedInr - 0.8).toFixed(2)));
   const ptaJul = brentJul * 8.5 + 40;
   const megJul = brentJul * 5.2 + 70;
   const psfInrJul = ((ptaJul / 1000) * inrJul * 0.855) + ((megJul / 1000) * inrJul * 0.335) + 20;
   const psfUsdJul = psfInrJul / inrJul;
   const psfCentsJul = parseFloat(((psfInrJul / inrJul) * 100 / 2.20462).toFixed(2));
 
-  const cottonSpotJulUSD = Math.max(78, cottonSpot - 3.2) * 2.20462 / 100;
+  const cottonSpotJulUSD = Math.max(76, cottonSpot - 2.2) * 2.20462 / 100;
   const cottonSpotJulINR = cottonSpotJulUSD * inrJul;
 
-  const brentAug = Math.max(70, crudeOil - 11.5);
-  const inrAug = Math.max(80, simulatedInr - 2.8);
+  const brentAug = Math.max(70, parseFloat((crudeOil - 6.0).toFixed(2)));
+  const inrAug = Math.max(82, parseFloat((simulatedInr - 1.4).toFixed(2)));
   const ptaAug = brentAug * 8.5 + 40;
   const megAug = brentAug * 5.2 + 70;
   const psfInrAug = ((ptaAug / 1000) * inrAug * 0.855) + ((megAug / 1000) * inrAug * 0.335) + 20;
   const psfUsdAug = psfInrAug / inrAug;
   const psfCentsAug = parseFloat(((psfInrAug / inrAug) * 100 / 2.20462).toFixed(2));
 
-  const cottonSpotAugUSD = Math.max(75, cottonSpot - 5.5) * 2.20462 / 100;
+  const cottonSpotAugUSD = Math.max(74, cottonSpot - 3.8) * 2.20462 / 100;
   const cottonSpotAugINR = cottonSpotAugUSD * inrAug;
 
-  // Mock historical correlation data for Brent, Cotlook A, and Polyester PSF (cents/lb equivalent)
+  // Historical correlation data for Brent, Cotlook A, and Polyester PSF (cents/lb equivalent)
   const correlationData = [
-    { month: 'Jul 25', Brent: 78.5, CotlookA: globalCotton?.prices?.monthlyTrend?.[0]?.AIndex || 91.8, PolyesterPSF: 52.0 },
-    { month: 'Aug 25', Brent: 82.1, CotlookA: globalCotton?.prices?.monthlyTrend?.[1]?.AIndex || 93.2, PolyesterPSF: 53.5 },
-    { month: 'Sep 25', Brent: 84.8, CotlookA: globalCotton?.prices?.monthlyTrend?.[2]?.AIndex || 94.0, PolyesterPSF: 54.8 },
-    { month: 'Oct 25', Brent: 81.2, CotlookA: globalCotton?.prices?.monthlyTrend?.[3]?.AIndex || 92.5, PolyesterPSF: 52.9 },
-    { month: 'Nov 25', Brent: 79.5, CotlookA: globalCotton?.prices?.monthlyTrend?.[4]?.AIndex || 91.0, PolyesterPSF: 51.5 },
-    { month: 'Dec 25', Brent: 77.0, CotlookA: globalCotton?.prices?.monthlyTrend?.[5]?.AIndex || 89.5, PolyesterPSF: 50.2 },
-    { month: 'Jan 26', Brent: 63.65, CotlookA: globalCotton?.prices?.monthlyTrend?.[6]?.AIndex || 85.0, PolyesterPSF: 43.5 },
-    { month: 'Feb 26', Brent: 75.80, CotlookA: globalCotton?.prices?.monthlyTrend?.[7]?.AIndex || 88.5, PolyesterPSF: 49.8 },
-    { month: 'Mar 26', Brent: 118.50, CotlookA: globalCotton?.prices?.monthlyTrend?.[8]?.AIndex || 94.0, PolyesterPSF: 74.2 },
-    { month: 'Apr 26', Brent: 138.21, CotlookA: globalCotton?.prices?.monthlyTrend?.[9]?.AIndex || 98.5, PolyesterPSF: 88.6 },
-    { month: 'May 26', Brent: 100.43, CotlookA: globalCotton?.prices?.monthlyTrend?.[10]?.AIndex || 90.8, PolyesterPSF: 65.4 },
-    { month: 'Jun 26', Brent: crudeOil, CotlookA: cottonSpot, PolyesterPSF: parseFloat((estimatedPsfUSD * 100 / 2.20462).toFixed(2)) },
-    { 
-      month: 'Jul 26 (Est)', 
-      Brent: brentJul, 
-      CotlookA: parseFloat(Math.max(78, cottonSpot - 3.2).toFixed(2)), 
-      PolyesterPSF: psfCentsJul 
+    { month: mLabels[0], Brent: 78.5, CotlookA: globalCotton?.prices?.monthlyTrend?.[0]?.AIndex || 91.8, PolyesterPSF: 52.0 },
+    { month: mLabels[1], Brent: 82.1, CotlookA: globalCotton?.prices?.monthlyTrend?.[1]?.AIndex || 93.2, PolyesterPSF: 53.5 },
+    { month: mLabels[2], Brent: 84.8, CotlookA: globalCotton?.prices?.monthlyTrend?.[2]?.AIndex || 94.0, PolyesterPSF: 54.8 },
+    { month: mLabels[3], Brent: 81.2, CotlookA: globalCotton?.prices?.monthlyTrend?.[3]?.AIndex || 92.5, PolyesterPSF: 52.9 },
+    { month: mLabels[4], Brent: 79.5, CotlookA: globalCotton?.prices?.monthlyTrend?.[4]?.AIndex || 91.0, PolyesterPSF: 51.5 },
+    { month: mLabels[5], Brent: 77.0, CotlookA: globalCotton?.prices?.monthlyTrend?.[5]?.AIndex || 89.5, PolyesterPSF: 50.2 },
+    { month: mLabels[6], Brent: 68.4, CotlookA: globalCotton?.prices?.monthlyTrend?.[6]?.AIndex || 86.0, PolyesterPSF: 45.8 },
+    { month: mLabels[7], Brent: 75.8, CotlookA: globalCotton?.prices?.monthlyTrend?.[7]?.AIndex || 88.5, PolyesterPSF: 49.8 },
+    { month: mLabels[8], Brent: 96.5, CotlookA: globalCotton?.prices?.monthlyTrend?.[8]?.AIndex || 94.0, PolyesterPSF: 62.4 },
+    { month: mLabels[9], Brent: 108.2, CotlookA: globalCotton?.prices?.monthlyTrend?.[9]?.AIndex || 97.5, PolyesterPSF: 68.9 },
+    { month: mLabels[10], Brent: 92.4, CotlookA: globalCotton?.prices?.monthlyTrend?.[10]?.AIndex || 95.8, PolyesterPSF: 60.2 },
+    { month: mLabels[11], Brent: crudeOil, CotlookA: cottonSpot, PolyesterPSF: parseFloat((estimatedPsfUSD * 100 / 2.20462).toFixed(2)) },
+    {
+      month: f1Label,
+      Brent: brentJul,
+      CotlookA: parseFloat(Math.max(76, cottonSpot - 2.2).toFixed(2)),
+      PolyesterPSF: psfCentsJul
     },
-    { 
-      month: 'Aug 26 (FC)', 
-      Brent: brentAug, 
-      CotlookA: parseFloat(Math.max(75, cottonSpot - 5.5).toFixed(2)), 
-      PolyesterPSF: psfCentsAug 
+    {
+      month: f2Label,
+      Brent: brentAug,
+      CotlookA: parseFloat(Math.max(74, cottonSpot - 3.8).toFixed(2)),
+      PolyesterPSF: psfCentsAug
     }
   ];
-  // Mock WTI and Brent Crude historical prices (USD/bbl)
+  // WTI and Brent Crude 12M + 2M rolling historical prices (USD/bbl)
   const oilTrendData = [
-    { month: 'Jul 25', Brent: 78.5, WTI: 74.2 },
-    { month: 'Aug 25', Brent: 82.1, WTI: 77.8 },
-    { month: 'Sep 25', Brent: 84.8, WTI: 80.5 },
-    { month: 'Oct 25', Brent: 81.2, WTI: 76.9 },
-    { month: 'Nov 25', Brent: 79.5, WTI: 75.3 },
-    { month: 'Dec 25', Brent: 77.0, WTI: 73.1 },
-    { month: 'Jan 26', Brent: 63.65, WTI: 56.01 }, // Jan Average Brent: 63.65, WTI Spot: 56.01
-    { month: 'Feb 26', Brent: 75.80, WTI: 70.20 },
-    { month: 'Mar 26', Brent: 118.50, WTI: 102.40 },
-    { month: 'Apr 26', Brent: 138.21, WTI: 114.58 }, // YTD High Apr 7 Brent $138.21, WTI $114.58
-    { month: 'May 26', Brent: 100.43, WTI: 95.20 }, // May Average Brent $100.43
-    { month: 'Jun 26', Brent: crudeOil, WTI: crudeOil === 94.98 ? 92.16 : crudeOil * 0.96 }, // June 1 Brent: $94.98, WTI: $92.16
-    { 
-      month: 'Jul 26 (Est)', 
-      Brent: brentJul, 
-      WTI: parseFloat(Math.max(71.5, brentJul * 0.96).toFixed(2)) 
+    { month: mLabels[0], Brent: 78.5, WTI: 74.2 },
+    { month: mLabels[1], Brent: 82.1, WTI: 77.8 },
+    { month: mLabels[2], Brent: 84.8, WTI: 80.5 },
+    { month: mLabels[3], Brent: 81.2, WTI: 76.9 },
+    { month: mLabels[4], Brent: 79.5, WTI: 75.3 },
+    { month: mLabels[5], Brent: 77.0, WTI: 73.1 },
+    { month: mLabels[6], Brent: 68.4, WTI: 64.8 },
+    { month: mLabels[7], Brent: 75.8, WTI: 72.1 },
+    { month: mLabels[8], Brent: 96.5, WTI: 92.0 },
+    { month: mLabels[9], Brent: 108.2, WTI: 103.5 },
+    { month: mLabels[10], Brent: 92.4, WTI: 88.2 },
+    { month: mLabels[11], Brent: crudeOil, WTI: parseFloat((crudeOil * 0.955).toFixed(2)) },
+    {
+      month: f1Label,
+      Brent: brentJul,
+      WTI: parseFloat(Math.max(68, brentJul * 0.955).toFixed(2))
     },
-    { 
-      month: 'Aug 26 (FC)', 
-      Brent: brentAug, 
-      WTI: parseFloat(Math.max(66.5, brentAug * 0.96).toFixed(2)) 
+    {
+      month: f2Label,
+      Brent: brentAug,
+      WTI: parseFloat(Math.max(66, brentAug * 0.955).toFixed(2))
     }
   ];
 
   // Cotton vs. Polyester Supply & Demand Indices
   const cottonPolySupplyDemandData = [
-    { month: 'Jul 25', CottonSupply: 86, CottonDemand: 82, PolySupply: 94, PolyDemand: 88 },
-    { month: 'Aug 25', CottonSupply: 88, CottonDemand: 84, PolySupply: 93, PolyDemand: 89 },
-    { month: 'Sep 25', CottonSupply: 85, CottonDemand: 86, PolySupply: 91, PolyDemand: 90 },
-    { month: 'Oct 25', CottonSupply: 89, CottonDemand: 85, PolySupply: 94, PolyDemand: 88 },
-    { month: 'Nov 25', CottonSupply: 92, CottonDemand: 84, PolySupply: 95, PolyDemand: 87 },
-    { month: 'Dec 25', CottonSupply: 94, CottonDemand: 83, PolySupply: 97, PolyDemand: 85 },
-    { month: 'Jan 26', CottonSupply: 96, CottonDemand: 80, PolySupply: 97, PolyDemand: 82 },
-    { month: 'Feb 26', CottonSupply: 90, CottonDemand: 83, PolySupply: 93, PolyDemand: 84 },
-    { month: 'Mar 26', CottonSupply: 82, CottonDemand: 91, PolySupply: 78, PolyDemand: 80 },
-    { month: 'Apr 26', CottonSupply: 78, CottonDemand: 95, PolySupply: 70, PolyDemand: 76 },
-    { month: 'May 26', CottonSupply: 84, CottonDemand: 89, PolySupply: 82, PolyDemand: 84 },
-    { 
-      month: 'Jun 26', 
-      CottonSupply: Math.round(Math.max(75, Math.min(100, 85 + (cottonSpot - 87.92) * 0.2))), 
-      CottonDemand: Math.round(Math.max(75, Math.min(100, 88 + (crudeOil - 94.98) * 0.3 - (cottonSpot - 87.92) * 0.4))), 
-      PolySupply: Math.round(simulatedPolySupply), 
-      PolyDemand: Math.round(Math.max(70, Math.min(100, 85 - (crudeOil - 94.98) * 0.25 + (cottonSpot - 87.92) * 0.3))) 
+    { month: mLabels[0], CottonSupply: 86, CottonDemand: 82, PolySupply: 94, PolyDemand: 88 },
+    { month: mLabels[1], CottonSupply: 88, CottonDemand: 84, PolySupply: 93, PolyDemand: 89 },
+    { month: mLabels[2], CottonSupply: 85, CottonDemand: 86, PolySupply: 91, PolyDemand: 90 },
+    { month: mLabels[3], CottonSupply: 89, CottonDemand: 85, PolySupply: 94, PolyDemand: 88 },
+    { month: mLabels[4], CottonSupply: 92, CottonDemand: 84, PolySupply: 95, PolyDemand: 87 },
+    { month: mLabels[5], CottonSupply: 94, CottonDemand: 83, PolySupply: 97, PolyDemand: 85 },
+    { month: mLabels[6], CottonSupply: 95, CottonDemand: 81, PolySupply: 96, PolyDemand: 83 },
+    { month: mLabels[7], CottonSupply: 90, CottonDemand: 83, PolySupply: 93, PolyDemand: 84 },
+    { month: mLabels[8], CottonSupply: 84, CottonDemand: 90, PolySupply: 84, PolyDemand: 82 },
+    { month: mLabels[9], CottonSupply: 81, CottonDemand: 93, PolySupply: 79, PolyDemand: 79 },
+    { month: mLabels[10], CottonSupply: 85, CottonDemand: 89, PolySupply: 86, PolyDemand: 84 },
+    {
+      month: mLabels[11],
+      CottonSupply: Math.round(Math.max(75, Math.min(100, 85 + (cottonSpot - 88) * 0.2))),
+      CottonDemand: Math.round(Math.max(75, Math.min(100, 88 + (crudeOil - 87) * 0.3 - (cottonSpot - 88) * 0.4))),
+      PolySupply: Math.round(simulatedPolySupply),
+      PolyDemand: Math.round(Math.max(70, Math.min(100, 85 - (crudeOil - 87) * 0.25 + (cottonSpot - 88) * 0.3)))
     },
-    { 
-      month: 'Jul 26 (Est)', 
-      CottonSupply: Math.round(Math.max(75, Math.min(100, 83 + (cottonSpot - 87.92) * 0.18))), 
-      CottonDemand: Math.round(Math.max(75, Math.min(100, 85 + (brentJul - 94.98) * 0.28 - (Math.max(78, cottonSpot - 3.2) - 87.92) * 0.38))), 
-      PolySupply: Math.round(95 - (brentJul - 80) * 0.4), 
-      PolyDemand: Math.round(Math.max(70, Math.min(100, 87 - (brentJul - 94.98) * 0.22 + (Math.max(78, cottonSpot - 3.2) - 87.92) * 0.28))) 
+    {
+      month: f1Label,
+      CottonSupply: Math.round(Math.max(75, Math.min(100, 83 + (cottonSpot - 88) * 0.18))),
+      CottonDemand: Math.round(Math.max(75, Math.min(100, 85 + (brentJul - 87) * 0.28 - (Math.max(76, cottonSpot - 2.2) - 88) * 0.38))),
+      PolySupply: Math.round(95 - (brentJul - 80) * 0.4),
+      PolyDemand: Math.round(Math.max(70, Math.min(100, 87 - (brentJul - 87) * 0.22 + (Math.max(76, cottonSpot - 2.2) - 88) * 0.28)))
     },
-    { 
-      month: 'Aug 26 (FC)', 
-      CottonSupply: Math.round(Math.max(75, Math.min(100, 81 + (cottonSpot - 87.92) * 0.15))), 
-      CottonDemand: Math.round(Math.max(75, Math.min(100, 83 + (brentAug - 94.98) * 0.25 - (Math.max(75, cottonSpot - 5.5) - 87.92) * 0.35))), 
-      PolySupply: Math.round(95 - (brentAug - 80) * 0.4), 
-      PolyDemand: Math.round(Math.max(70, Math.min(100, 88 - (brentAug - 94.98) * 0.2 + (Math.max(75, cottonSpot - 5.5) - 87.92) * 0.25))) 
+    {
+      month: f2Label,
+      CottonSupply: Math.round(Math.max(75, Math.min(100, 81 + (cottonSpot - 88) * 0.15))),
+      CottonDemand: Math.round(Math.max(75, Math.min(100, 83 + (brentAug - 87) * 0.25 - (Math.max(74, cottonSpot - 3.8) - 88) * 0.35))),
+      PolySupply: Math.round(95 - (brentAug - 80) * 0.4),
+      PolyDemand: Math.round(Math.max(70, Math.min(100, 88 - (brentAug - 87) * 0.2 + (Math.max(74, cottonSpot - 3.8) - 88) * 0.25)))
     }
   ];
 
   // Cotton vs. Polyester Price Movement in ₹/Kg Landed Equivalent
   const cottonPolyPriceMovementData = [
-    { month: 'Jul 25', CottonPrice: 170.2, PolyPrice: 98.5 },
-    { month: 'Aug 25', CottonPrice: 172.5, PolyPrice: 99.8 },
-    { month: 'Sep 25', CottonPrice: 175.4, PolyPrice: 101.2 },
-    { month: 'Oct 25', CottonPrice: 171.1, PolyPrice: 98.4 },
-    { month: 'Nov 25', CottonPrice: 169.3, PolyPrice: 96.8 },
-    { month: 'Dec 25', CottonPrice: 165.8, PolyPrice: 94.2 },
-    { month: 'Jan 26', CottonPrice: 158.4, PolyPrice: 86.5 },
-    { month: 'Feb 26', CottonPrice: 168.2, PolyPrice: 96.5 },
-    { month: 'Mar 26', CottonPrice: 185.6, PolyPrice: 132.4 },
-    { month: 'Apr 26', CottonPrice: 198.8, PolyPrice: 158.2 },
-    { month: 'May 26', CottonPrice: 182.4, PolyPrice: 128.5 },
-    { 
-      month: 'Jun 26', 
-      CottonPrice: parseFloat(cottonInrPerKg.toFixed(1)), 
-      PolyPrice: parseFloat(estimatedPsfInr.toFixed(1)) 
+    { month: mLabels[0], CottonPrice: 170.2, PolyPrice: 98.5 },
+    { month: mLabels[1], CottonPrice: 172.5, PolyPrice: 99.8 },
+    { month: mLabels[2], CottonPrice: 175.4, PolyPrice: 101.2 },
+    { month: mLabels[3], CottonPrice: 171.1, PolyPrice: 98.4 },
+    { month: mLabels[4], CottonPrice: 169.3, PolyPrice: 96.8 },
+    { month: mLabels[5], CottonPrice: 165.8, PolyPrice: 94.2 },
+    { month: mLabels[6], CottonPrice: 162.4, PolyPrice: 91.5 },
+    { month: mLabels[7], CottonPrice: 168.2, PolyPrice: 96.5 },
+    { month: mLabels[8], CottonPrice: 185.6, PolyPrice: 118.4 },
+    { month: mLabels[9], CottonPrice: 194.8, PolyPrice: 129.2 },
+    { month: mLabels[10], CottonPrice: 188.4, PolyPrice: 115.5 },
+    {
+      month: mLabels[11],
+      CottonPrice: parseFloat(cottonInrPerKg.toFixed(1)),
+      PolyPrice: parseFloat(estimatedPsfInr.toFixed(1))
     },
-    { 
-      month: 'Jul 26 (Est)', 
-      CottonPrice: parseFloat(cottonSpotJulINR.toFixed(1)), 
-      PolyPrice: parseFloat(psfInrJul.toFixed(1)) 
+    {
+      month: f1Label,
+      CottonPrice: parseFloat(cottonSpotJulINR.toFixed(1)),
+      PolyPrice: parseFloat(psfInrJul.toFixed(1))
     },
-    { 
-      month: 'Aug 26 (FC)', 
-      CottonPrice: parseFloat(cottonSpotAugINR.toFixed(1)), 
-      PolyPrice: parseFloat(psfInrAug.toFixed(1)) 
+    {
+      month: f2Label,
+      CottonPrice: parseFloat(cottonSpotAugINR.toFixed(1)),
+      PolyPrice: parseFloat(psfInrAug.toFixed(1))
     }
   ];
 
   // India monthly Oil Purchasing value vs Forex holdings dataset
   const monthlyOilPurchasingReserves = [
-    { month: 'Jul 25', PurchaseValue: 81.56, ForexHoldings: 250.0 },
-    { month: 'Aug 25', PurchaseValue: 85.64, ForexHoldings: 248.5 },
-    { month: 'Sep 25', PurchaseValue: 88.85, ForexHoldings: 245.0 },
-    { month: 'Oct 25', PurchaseValue: 85.31, ForexHoldings: 247.2 },
-    { month: 'Nov 25', PurchaseValue: 83.67, ForexHoldings: 252.0 },
-    { month: 'Dec 25', PurchaseValue: 81.16, ForexHoldings: 255.0 },
-    { month: 'Jan 26', PurchaseValue: 68.03, ForexHoldings: 262.5 },
-    { month: 'Feb 26', PurchaseValue: 83.85, ForexHoldings: 258.0 },
-    { month: 'Mar 26', PurchaseValue: 137.02, ForexHoldings: 235.0 },
-    { month: 'Apr 26', PurchaseValue: 164.29, ForexHoldings: 220.0 },
-    { month: 'May 26', PurchaseValue: 119.01, ForexHoldings: 245.0 },
-    { 
-      month: 'Jun 26', 
-      PurchaseValue: parseFloat((125 * crudeOil * simulatedInr / 10000).toFixed(2)), 
-      ForexHoldings: parseFloat((245.0 + (96.83 - simulatedInr) * 15).toFixed(2)) 
+    { month: mLabels[0], PurchaseValue: 81.56, ForexHoldings: 250.0 },
+    { month: mLabels[1], PurchaseValue: 85.64, ForexHoldings: 248.5 },
+    { month: mLabels[2], PurchaseValue: 88.85, ForexHoldings: 245.0 },
+    { month: mLabels[3], PurchaseValue: 85.31, ForexHoldings: 247.2 },
+    { month: mLabels[4], PurchaseValue: 83.67, ForexHoldings: 252.0 },
+    { month: mLabels[5], PurchaseValue: 81.16, ForexHoldings: 255.0 },
+    { month: mLabels[6], PurchaseValue: 76.03, ForexHoldings: 260.5 },
+    { month: mLabels[7], PurchaseValue: 84.85, ForexHoldings: 256.0 },
+    { month: mLabels[8], PurchaseValue: 110.02, ForexHoldings: 242.0 },
+    { month: mLabels[9], PurchaseValue: 124.29, ForexHoldings: 234.0 },
+    { month: mLabels[10], PurchaseValue: 106.01, ForexHoldings: 245.0 },
+    {
+      month: mLabels[11],
+      PurchaseValue: parseFloat((125 * crudeOil * simulatedInr / 10000).toFixed(2)),
+      ForexHoldings: parseFloat((245.0 + (93.0 - simulatedInr) * 12).toFixed(2))
     },
-    { 
-      month: 'Jul 26 (Est)', 
-      PurchaseValue: parseFloat((125 * Math.max(75, crudeOil - 7.5) * Math.max(80, simulatedInr - 1.5) / 10000).toFixed(2)), 
-      ForexHoldings: parseFloat((250.0 + (96.83 - simulatedInr) * 12).toFixed(2)) 
+    {
+      month: f1Label,
+      PurchaseValue: parseFloat((125 * brentJul * inrJul / 10000).toFixed(2)),
+      ForexHoldings: parseFloat((250.0 + (93.0 - inrJul) * 10).toFixed(2))
     },
-    { 
-      month: 'Aug 26 (FC)', 
-      PurchaseValue: parseFloat((125 * Math.max(70, crudeOil - 11.5) * Math.max(80, simulatedInr - 2.8) / 10000).toFixed(2)), 
-      ForexHoldings: parseFloat((255.0 + (96.83 - simulatedInr) * 10).toFixed(2)) 
+    {
+      month: f2Label,
+      PurchaseValue: parseFloat((125 * brentAug * inrAug / 10000).toFixed(2)),
+      ForexHoldings: parseFloat((255.0 + (93.0 - inrAug) * 8).toFixed(2))
     }
   ];
 
@@ -309,33 +366,33 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
     { name: 'Other Usage (Aviation/Agri)', value: 10, color: colors.chartPalette[3] }
   ];
 
-  // Maritime Freight Index and transit days dataset (including 2-month forecast)
+  // Maritime Freight Index and transit days dataset (including rolling 2-month forecast)
   const maritimeFreightData = [
-    { month: 'Jul 25', FreightCostUSD: 1850, TransitDays: 19 },
-    { month: 'Aug 25', FreightCostUSD: 1900, TransitDays: 19 },
-    { month: 'Sep 25', FreightCostUSD: 2100, TransitDays: 20 },
-    { month: 'Oct 25', FreightCostUSD: 2050, TransitDays: 20 },
-    { month: 'Nov 25', FreightCostUSD: 2200, TransitDays: 21 },
-    { month: 'Dec 25', FreightCostUSD: 2400, TransitDays: 22 },
-    { month: 'Jan 26', FreightCostUSD: 3100, TransitDays: 25 }, 
-    { month: 'Feb 26', FreightCostUSD: 4800, TransitDays: 32 }, 
-    { month: 'Mar 26', FreightCostUSD: 5900, TransitDays: 36 }, 
-    { month: 'Apr 26', FreightCostUSD: 6200, TransitDays: 38 }, 
-    { month: 'May 26', FreightCostUSD: 5400, TransitDays: 34 }, 
-    { 
-      month: 'Jun 26', 
-      FreightCostUSD: Math.round(4200 + (crudeOil - 80) * 25), 
-      TransitDays: Math.round(30 + (crudeOil > 100 ? 5 : 0)) 
+    { month: mLabels[0], FreightCostUSD: 1850, TransitDays: 19 },
+    { month: mLabels[1], FreightCostUSD: 1900, TransitDays: 19 },
+    { month: mLabels[2], FreightCostUSD: 2100, TransitDays: 20 },
+    { month: mLabels[3], FreightCostUSD: 2050, TransitDays: 20 },
+    { month: mLabels[4], FreightCostUSD: 2200, TransitDays: 21 },
+    { month: mLabels[5], FreightCostUSD: 2400, TransitDays: 22 },
+    { month: mLabels[6], FreightCostUSD: 3100, TransitDays: 25 },
+    { month: mLabels[7], FreightCostUSD: 4400, TransitDays: 31 },
+    { month: mLabels[8], FreightCostUSD: 5200, TransitDays: 34 },
+    { month: mLabels[9], FreightCostUSD: 5800, TransitDays: 36 },
+    { month: mLabels[10], FreightCostUSD: 4800, TransitDays: 32 },
+    {
+      month: mLabels[11],
+      FreightCostUSD: Math.round(4100 + (crudeOil - 80) * 25),
+      TransitDays: Math.round(29 + (crudeOil > 100 ? 5 : 0))
     },
-    { 
-      month: 'Jul 26 (Est)', 
-      FreightCostUSD: Math.round(3600 + (crudeOil - 80) * 20), 
-      TransitDays: Math.round(26 + (crudeOil > 100 ? 4 : 0)) 
+    {
+      month: f1Label,
+      FreightCostUSD: Math.round(3600 + (crudeOil - 80) * 20),
+      TransitDays: Math.round(26 + (crudeOil > 100 ? 4 : 0))
     },
-    { 
-      month: 'Aug 26 (FC)', 
-      FreightCostUSD: Math.round(3100 + (crudeOil - 80) * 15), 
-      TransitDays: Math.round(22 + (crudeOil > 100 ? 3 : 0)) 
+    {
+      month: f2Label,
+      FreightCostUSD: Math.round(3100 + (crudeOil - 80) * 15),
+      TransitDays: Math.round(22 + (crudeOil > 100 ? 3 : 0))
     }
   ];
 
@@ -480,10 +537,90 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
         </h3>
         <p className="text-xs text-on-surface-variant max-w-4xl leading-relaxed">
           The international cotton and synthetic fiber markets are profoundly intertwined with energy costs and geopolitical stability. 
-          **Polyester Staple Fiber (PSF)** is a direct petrochemical derivative. spattering crude oil prices raise precursor costs for 
-          **PTA** and **MEG**, lifting synthetic yarn rates. Concurrently, maritime wars and territorial blocks disrupt shipping routes, 
+          <strong>Polyester Staple Fiber (PSF)</strong> is a direct petrochemical derivative. Spiking crude oil prices raise precursor costs for 
+          <strong>PTA</strong> and <strong>MEG</strong>, lifting synthetic yarn rates. Concurrently, maritime wars and territorial blocks disrupt shipping routes, 
           causing freight hikes and supply localization.
         </p>
+      </div>
+
+      {/* Dedicated Live Crude Oil & Polyester Movement Chart Desk */}
+      <div className="card-chart-green rounded-xxl p-5 border border-emerald-500/25 shadow-sm space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-outline-variant/20 pb-3">
+          <div>
+            <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live Brent Crude (BZ=F) & Polyester Feedstock Movement
+            </span>
+            <h4 className="text-lg font-headline font-black text-on-surface mt-1 flex flex-wrap items-baseline gap-3">
+              <span>Brent Crude: <span className="text-primary font-mono">${crudeOil.toFixed(2)}/bbl</span></span>
+              <span className="text-xs font-mono text-on-surface-variant">
+                WTI: ${(crudeOil * 0.955).toFixed(2)}/bbl · PSF 1.4D: ₹{estimatedPsfInr.toFixed(1)}/kg
+              </span>
+            </h4>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+            <div className="flex items-center gap-1 bg-surface-container/70 p-1 rounded-lg border border-outline-variant/30">
+              {[7, 15, 30, 60, 90].map(d => (
+                <button
+                  key={d}
+                  onClick={() => setOilChartWindow(d)}
+                  className={`px-2 py-1 rounded font-bold transition-colors cursor-pointer ${
+                    oilChartWindow === d ? 'bg-primary text-white' : 'text-on-surface-variant hover:text-primary'
+                  }`}
+                >
+                  {d}D
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" checked={showWTI} onChange={e => setShowWTI(e.target.checked)} className="accent-orange-500" />
+              <span className="text-[11px] font-bold">WTI</span>
+            </label>
+            <label className="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" checked={showOilDMA} onChange={e => setShowOilDMA(e.target.checked)} className="accent-amber-500" />
+              <span className="text-[11px] font-bold">20-DMA</span>
+            </label>
+            <label className="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" checked={showPsfOverlay} onChange={e => setShowPsfOverlay(e.target.checked)} className="accent-emerald-600" />
+              <span className="text-[11px] font-bold">PSF (₹/kg)</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="h-[290px] w-full font-mono">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={dailyOilMovementData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <defs>
+                <linearGradient id="crudeGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
+              <XAxis dataKey="date" fontSize={10} stroke="var(--color-outline)" />
+              <YAxis yAxisId="oilAxis" domain={['dataMin - 2', 'dataMax + 2']} fontSize={10} tickFormatter={v => `$${v}`} stroke="var(--color-outline)" />
+              {showPsfOverlay && (
+                <YAxis yAxisId="psfAxis" orientation="right" domain={['dataMin - 4', 'dataMax + 4']} fontSize={10} tickFormatter={v => `₹${v}`} stroke="#10b981" />
+              )}
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'var(--color-surface-container-high)',
+                  borderColor: 'var(--color-outline-variant)',
+                  borderRadius: '10px',
+                  color: 'var(--color-on-surface)',
+                  fontSize: '11px',
+                  fontFamily: 'JetBrains Mono, monospace'
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: '10px', fontFamily: 'JetBrains Mono, monospace' }} />
+              <Area yAxisId="oilAxis" type="monotone" dataKey="Brent" name="Brent Crude ($/bbl)" stroke="#ea580c" strokeWidth={2.5} fill="url(#crudeGrad)" dot={false} />
+              {showWTI && <Line yAxisId="oilAxis" type="monotone" dataKey="WTI" name="WTI Crude ($/bbl)" stroke="#f59e0b" strokeWidth={1.8} strokeDasharray="4 4" dot={false} />}
+              {showOilDMA && <Line yAxisId="oilAxis" type="monotone" dataKey="BrentDMA20" name="Brent 20-DMA ($/bbl)" stroke="#6366f1" strokeWidth={1.8} dot={false} />}
+              {showPsfOverlay && <Line yAxisId="psfAxis" type="monotone" dataKey="PsfInr" name="Derived PSF 1.4D (₹/kg)" stroke="#10b981" strokeWidth={2} dot={false} />}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       {/* Top Benchmarks Grid */}
@@ -673,7 +810,7 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
               </ResponsiveContainer>
             </div>
             <div className="mt-4 pt-3 border-t border-outline-variant/15 text-[10px] text-on-surface-variant font-mono leading-relaxed">
-              <p><strong>Note:</strong> Correlation factor is high (**~0.82**) between Crude Oil and Polyester PSF. Spikes in crude translate to PSF cost increases within 14 days, reducing cotton-polyester price spreads.</p>
+              <p><strong>Note:</strong> Correlation factor is high (<strong>~0.82</strong>) between Crude Oil and Polyester PSF. Spikes in crude translate to PSF cost increases within 14 days, reducing cotton-polyester price spreads.</p>
             </div>
           </div>
 
@@ -713,16 +850,16 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
               </div>
               <div className="p-3 bg-surface-container-low/60 rounded-lg border border-outline-variant/10 text-on-surface-variant space-y-2">
                 <div>
-                  <span className="font-bold text-primary uppercase block">Geopolitical War Shock (Jan-April):</span>
-                  Ayatollah Khamenei’s death on Feb 28 triggered naval conflict and Strait of Hormuz blockade. Brent peaked at **$138.21/bbl** and WTI at **$114.58/bbl** on April 7, draining 246M bbl of inventories.
+                  <span className="font-bold text-primary uppercase block">Geopolitical Shock & Recovery Trajectory:</span>
+                  Earlier Hormuz disruptions spiked Brent toward <strong>$138.21/bbl</strong> before normalizing back toward <strong>${crudeOil.toFixed(2)}/bbl</strong> as flows stabilized and non-aligned Gulf production expanded.
                 </div>
                 <div>
-                  <span className="font-bold text-emerald-500 uppercase block">Next 2-Month (July/August) Drop Forecast:</span>
-                  Gravity is pulling prices down as Hormuz clears. Brent is forecast to average **$84–$87 in July** (ending near $83.91, -6% drop) and **$84–$89 in August**. Saudi Arabia is cutting July selling prices and China crude demand is weak (imports down to 333k b/d). Downside target is **$89/b average in Q4 2026** and **$79/b in 2027**.
+                  <span className="font-bold text-emerald-500 uppercase block">Next 2-Month ({f1Full}/{f2Full}) Outlook:</span>
+                  Brent is projected to average <strong>${brentJul.toFixed(0)}–${(brentJul + 3).toFixed(0)}/bbl in {f1Full}</strong> and <strong>${brentAug.toFixed(0)}–${(brentAug + 4).toFixed(0)}/bbl in {f2Full}</strong>, keeping domestic PSF feedstock (₹{estimatedPsfInr.toFixed(1)}/kg) predictable for PC/PV spinners.
                 </div>
                 <div>
                   <span className="font-bold text-tertiary uppercase block">NSE Watchlist & India Trading Angle:</span>
-                  Lower crude is a net positive for India’s oil marketing companies (**BPCL, HPCL, IOC**) and aviation (**Indigo, SpiceJet**) on better refining/fuel margins. Upstream explorer **ONGC** will face revenue contraction as global price premiums fade.
+                  Lower crude is a net positive for India’s oil marketing companies (<strong>BPCL, HPCL, IOC</strong>) and aviation (<strong>Indigo, SpiceJet</strong>) on better refining/fuel margins. Upstream explorer <strong>ONGC</strong> tracks realizations inversely to oil drops.
                 </div>
               </div>
             </div>

@@ -6,6 +6,9 @@ on:
   workflow_run:
     workflows: ['Update Market Prices (Every 2 Hours)']
     types: [completed]
+  schedule:
+    # Daily safety rebuild at 12:30 UTC (06:00 PM IST) to keep Pages synced even if workflow_run is skipped
+    - cron: '30 12 * * *'
   workflow_dispatch:
 
 permissions:

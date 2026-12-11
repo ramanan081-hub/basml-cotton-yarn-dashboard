@@ -16,42 +16,52 @@ function PresentationDashboard({ data, darkMode, colors }) {
     }
   };
 
+  const liveS6 = Math.round(data?.indianCotton?.prices?.types?.[0]?.current || 66852);
+  const liveBunny = Math.round(data?.indianCotton?.prices?.types?.[3]?.current || 73269);
+  const liveMCU5 = Math.round(data?.indianCotton?.prices?.types?.[1]?.current || 71531);
+  const liveDCH = Math.round(data?.indianCotton?.prices?.types?.[2]?.current || 90250);
+  const liveYarn30Combed = Math.round(data?.yarns?.india?.prices?.[2]?.current || 300);
+  const liveYarn40Compact = Math.round(data?.yarns?.india?.prices?.[3]?.current || 339);
+  const liveYarn60Combed = Math.round(data?.yarns?.india?.prices?.[4]?.current || 460);
+  const liveYarn80Compact = Math.round(data?.yarns?.india?.prices?.[5]?.current || 640);
+  const cleanCost = (candy, waste) => Math.round((candy / (355.62 * (1 - waste / 100))) - 10);
+
   const spreadData = {
     '30s Carded': {
-      rawCotton: '56,000',
+      rawCotton: liveS6.toLocaleString('en-IN'),
       waste: 12,
-      cleanCotton: 184,
-      conversion: 85,
-      totalCost: 269,
-      yarnPrice: 282,
-      spread: 13
+      cleanCotton: cleanCost(liveS6, 12),
+      conversion: 62,
+      totalCost: cleanCost(liveS6, 12) + 62,
+      yarnPrice: liveYarn30Combed - 12,
+      spread: (liveYarn30Combed - 12) - (cleanCost(liveS6, 12) + 62)
     },
     '40s Combed': {
-      rawCotton: '56,000',
+      rawCotton: liveBunny.toLocaleString('en-IN'),
       waste: 18,
-      cleanCotton: 198,
-      conversion: 95,
-      totalCost: 293,
-      yarnPrice: 315,
-      spread: 22
+      cleanCotton: cleanCost(liveBunny, 18),
+      conversion: 92,
+      totalCost: cleanCost(liveBunny, 18) + 92,
+      yarnPrice: liveYarn40Compact,
+      spread: liveYarn40Compact - (cleanCost(liveBunny, 18) + 92)
     },
     '60s Combed': {
-      rawCotton: '58,500',
+      rawCotton: liveMCU5.toLocaleString('en-IN'),
       waste: 20,
-      cleanCotton: 212,
+      cleanCotton: cleanCost(liveMCU5, 20),
       conversion: 120,
-      totalCost: 332,
-      yarnPrice: 358,
-      spread: 26
+      totalCost: cleanCost(liveMCU5, 20) + 120,
+      yarnPrice: liveYarn60Combed,
+      spread: liveYarn60Combed - (cleanCost(liveMCU5, 20) + 120)
     },
     '80s Combed': {
-      rawCotton: '65,000',
+      rawCotton: liveDCH.toLocaleString('en-IN'),
       waste: 22,
-      cleanCotton: 242,
+      cleanCotton: cleanCost(liveDCH, 22),
       conversion: 160,
-      totalCost: 402,
-      yarnPrice: 408,
-      spread: 6
+      totalCost: cleanCost(liveDCH, 22) + 160,
+      yarnPrice: liveYarn80Compact,
+      spread: liveYarn80Compact - (cleanCost(liveDCH, 22) + 160)
     }
   };
 
@@ -570,6 +580,33 @@ function CottonVarietyExplorer({ mode, data, colors }) {
   };
 
   const indianVarieties = {
+    'Bunny (NCS-145)': {
+      key: 'Bunny_NCS_145',
+      typeMatch: 'Bunny (NCS-145)',
+      staple: '29-31mm',
+      mic: '3.8-4.2 NCL',
+      strength: '29.0 g/tex',
+      trash: '1.60%',
+      moisture: '8.2%',
+      origin: 'Telangana / Maharashtra',
+      score: 95,
+      dayForecast: [
+        { day: 'Day 1', price: 64220 },
+        { day: 'Day 2', price: 64400 },
+        { day: 'Day 3', price: 63900 },
+        { day: 'Day 4', price: 64500 },
+        { day: 'Day 5', price: 64800 },
+        { day: 'Day 6', price: 65000 },
+        { day: 'Day 7', price: 65180 }
+      ],
+      buyTarget: 63500,
+      holdLine: 65500,
+      sourcing: [
+        { month: 'M0', volume: '8,000', price: 64220, hedging: '50%' },
+        { month: 'M1', volume: '10,000', price: 64700, hedging: '55%' },
+        { month: 'M2', volume: '6,000', price: 65180, hedging: '60%' }
+      ]
+    },
     'Shankar-6 (S-6)': {
       key: 'Shankar_6',
       typeMatch: 'Shankar-6',
@@ -593,9 +630,9 @@ function CottonVarietyExplorer({ mode, data, colors }) {
       buyTarget: 64500,
       holdLine: 66500,
       sourcing: [
-        { month: 'Jun 26', volume: '12,000', price: 65100, hedging: '50%' },
-        { month: 'Jul 26', volume: '15,000', price: 65500, hedging: '55%' },
-        { month: 'Aug 26', volume: '10,000', price: 66000, hedging: '60%' }
+        { month: 'M0', volume: '12,000', price: 65100, hedging: '50%' },
+        { month: 'M1', volume: '15,000', price: 65500, hedging: '55%' },
+        { month: 'M2', volume: '10,000', price: 66000, hedging: '60%' }
       ]
     },
     'MCU-5 (Local)': {
@@ -621,36 +658,9 @@ function CottonVarietyExplorer({ mode, data, colors }) {
       buyTarget: 69200,
       holdLine: 71500,
       sourcing: [
-        { month: 'Jun 26', volume: '6,000', price: 70000, hedging: '45%' },
-        { month: 'Jul 26', volume: '7,500', price: 70500, hedging: '50%' },
-        { month: 'Aug 26', volume: '5,000', price: 71000, hedging: '55%' }
-      ]
-    },
-    'Bunny (NCS-145)': {
-      key: 'Bunny_NCS_145',
-      typeMatch: 'Bunny (NCS-145)',
-      staple: '29-31mm',
-      mic: '3.8-4.2 NCL',
-      strength: '29.0 g/tex',
-      trash: '1.60%',
-      moisture: '8.2%',
-      origin: 'Telangana / Maharashtra',
-      score: 93,
-      dayForecast: [
-        { day: 'Day 1', price: 64220 },
-        { day: 'Day 2', price: 64400 },
-        { day: 'Day 3', price: 63900 },
-        { day: 'Day 4', price: 64500 },
-        { day: 'Day 5', price: 64800 },
-        { day: 'Day 6', price: 65000 },
-        { day: 'Day 7', price: 65180 }
-      ],
-      buyTarget: 63500,
-      holdLine: 65500,
-      sourcing: [
-        { month: 'Jun 26', volume: '8,000', price: 64220, hedging: '50%' },
-        { month: 'Jul 26', volume: '10,000', price: 64700, hedging: '55%' },
-        { month: 'Aug 26', volume: '6,000', price: 65180, hedging: '60%' }
+        { month: 'M0', volume: '6,000', price: 70000, hedging: '45%' },
+        { month: 'M1', volume: '7,500', price: 70500, hedging: '50%' },
+        { month: 'M2', volume: '5,000', price: 71000, hedging: '55%' }
       ]
     },
     'Kohinoor 212+': {
@@ -802,6 +812,9 @@ function CottonVarietyExplorer({ mode, data, colors }) {
     const price = currentVal + (forecastVal - currentVal) * ratio;
     const numPrice = parseFloat(price.toFixed(isGlobal ? 2 : 0));
     const numVolume = parseInt(s.volume.replace(/,/g, ''));
+    const monthNow = new Date();
+    const targetMonthDate = new Date(monthNow.getFullYear(), monthNow.getMonth() + idx, 1);
+    const dynamicMonthLabel = targetMonthDate.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
     
     let budgetStr = "";
     if (isGlobal) {
@@ -813,7 +826,7 @@ function CottonVarietyExplorer({ mode, data, colors }) {
     }
     
     return {
-      month: s.month,
+      month: dynamicMonthLabel,
       volume: s.volume,
       avgPrice: numPrice,
       budget: budgetStr,
@@ -1590,9 +1603,9 @@ function App() {
           </div>
           <div className="flex items-center gap-4">
             <div className="hidden lg:flex flex-col items-end text-right mr-2 select-none">
-              <span className="text-[9px] font-mono font-bold text-on-surface-variant/70 uppercase tracking-widest">System Sync Status</span>
+              <span className="text-[9px] font-mono font-bold text-on-surface-variant/70 uppercase tracking-widest">Feed Sync ({freshness?.message || 'Live'})</span>
               <span className="text-xs font-mono font-medium text-primary">
-                {lastUpdated.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit' })} IST
+                {formattedTimestamp}
               </span>
             </div>
             <button onClick={() => setDarkMode(!darkMode)} className="text-primary hover:bg-surface-container p-2 rounded-full transition-colors flex items-center justify-center" title={darkMode ? "Switch to Light Theme" : "Switch to Dark Theme"}>
@@ -1637,9 +1650,9 @@ function App() {
             )}
           </div>
           <div className="flex items-center gap-3 shrink-0 ml-4 font-mono">
-            <span className="hidden sm:inline opacity-70">
+            <span className="hidden sm:inline opacity-80">
               {marketOpen
-                ? `Last Sync: ${lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} IST`
+                ? `Feed Updated: ${formattedTimestamp}`
                 : `Last Close: ${lastCloseFormatted}`
               }
             </span>
@@ -6686,7 +6699,7 @@ function IndiaDashboard({ data, yarns, darkMode, colors, subTab = 'overview', se
 export default App;
 
 function AnalysisDashboard({ darkMode, colors, data, subTab = 'cotton', setSubTab }) {
-  const [selectedCotton, setSelectedCotton] = useState('Shankar-6');
+  const [selectedCotton, setSelectedCotton] = useState('Bunny Cotton');
   const [selectedYarn, setSelectedYarn] = useState('Cotton Yarn 30s Carded');
 
   const noiseIds = useMemo(() => ['physical_properties', 'market_data', 'production_data', 'quality_standards', 'economics', 'applications', 'sourcing'], []);

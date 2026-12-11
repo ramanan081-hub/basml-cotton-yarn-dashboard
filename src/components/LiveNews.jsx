@@ -22,8 +22,8 @@ const getRealisticNews = () => {
   
   return [
     {
-      title: "ICE Cotton Futures Climb on Speculative Buying and Supply Constraints",
-      summary: "ICE cotton futures settled higher on technical short-covering and concerns over dry planting conditions in West Texas. Benchmark July contracts settled at 82.40 cents/lb, up 1.15 cents, driven by stronger US export shipment data.",
+      title: "ICE Cotton Futures Hold Strong Amid Export Demand and Tight Ending Stocks",
+      summary: "ICE cotton futures traded firm on active overseas export shipments and steady mill fixation demand. Front-month contracts track live parity alongside global CFD benchmarks.",
       source: "ICE Futures / Reuters",
       publishedAt: new Date(now - 1.5 * hours).toISOString(),
       country: "Global",
@@ -32,8 +32,8 @@ const getRealisticNews = () => {
       url: "https://www.reuters.com/markets/commodities/"
     },
     {
-      title: "CCI Conducts Large-Scale E-Auctions on COTBIZ Portal; Substantial Bidding Interest",
-      summary: "The Cotton Corporation of India (CCI) successfully auctioned 45,000 bales of spot cotton via its COTBIZ e-auction platform today. Standard Shankar-6 grade drew bids between ₹58,000 and ₹59,200 per candy from mills in Tamil Nadu and Gujarat.",
+      title: "CCI Conducts Large-Scale E-Auctions on COTBIZ Portal; Active Mill Bidding",
+      summary: "The Cotton Corporation of India (CCI) continues commercial lot auctions via its COTBIZ e-auction platform. Priority Bunny (NCS-145) and Shankar-6 grades drew steady bids from spinning mills across Telangana, Gujarat, and Tamil Nadu.",
       source: "CCI India",
       publishedAt: new Date(now - 4 * hours).toISOString(),
       country: "India",
@@ -42,8 +42,8 @@ const getRealisticNews = () => {
       url: "https://www.cotcorp.org.in/"
     },
     {
-      title: "Yarn Prices Stable in Coimbatore but Combed Yarns See Marginal Drop in Buying Sentiment",
-      summary: "In the Tirupur and Coimbatore markets, 30s combed warp yarns remained steady at ₹255/kg. However, spinning mills report sluggish buying sentiment from domestic garment exporters who are awaiting fresh export orders from European buyers.",
+      title: "Yarn Prices Steady in Coimbatore & Tirupur Across 30s Combed & 40s Compact",
+      summary: "In the Tirupur and Coimbatore markets, 30s combed hosiery and 40s compact counts saw steady off-take aligned with raw cotton parity from Bunny and Shankar-6 arrivals.",
       source: "YarnMarket Index",
       publishedAt: new Date(now - 8.5 * hours).toISOString(),
       country: "India",
@@ -52,8 +52,8 @@ const getRealisticNews = () => {
       url: "https://www.yarnsandfibers.com/"
     },
     {
-      title: "US Department of Agriculture (USDA) Releases May WASDE Report: Global Ending Stocks Reduced",
-      summary: "In its latest WASDE report, the USDA revised global cotton production downwards for 2026, lowering ending stocks by 1.2 million bales. US cotton exports forecast was raised to 12.5 million bales due to strong import demand from Bangladesh and Vietnam.",
+      title: "USDA WASDE Monthly Cotton Outlook: Tight Global Ending Stocks Support Prices",
+      summary: "In its latest monthly WASDE balance sheet update, USDA highlighted steady consumption demand from Bangladesh, Vietnam, and India keeping global ending stocks well balanced.",
       source: "USDA WASDE",
       publishedAt: new Date(now - 13 * hours).toISOString(),
       country: "Global",

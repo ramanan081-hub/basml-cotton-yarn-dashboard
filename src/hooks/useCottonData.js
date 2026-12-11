@@ -45,6 +45,8 @@ export function useCottonData(refreshInterval = 60 * 1000) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [feedUpdatedAt, setFeedUpdatedAt] = useState(null);
+  const [priceSource, setPriceSource] = useState('syncing');
   const [syncStatus, setSyncStatus] = useState('syncing');
   const [marketOpen, setMarketOpen] = useState(isMarketOpen);
   const [customMillRate, setCustomMillRateState] = useState(() => {
@@ -162,10 +164,11 @@ export function useCottonData(refreshInterval = 60 * 1000) {
   }, [customMillRate]);
 
   const getFreshness = () => {
-    const ageMinutes = (Date.now() - lastUpdated.getTime()) / (1000 * 60);
-    if (ageMinutes < 5) return { status: 'fresh', message: 'Just now' };
-    if (ageMinutes < 15) return { status: 'fresh', message: `${Math.floor(ageMinutes)} min ago` };
-    if (ageMinutes < 60) return { status: 'fair', message: `${Math.floor(ageMinutes)} min ago` };
+    const refTime = feedUpdatedAt ? feedUpdatedAt.getTime() : lastUpdated.getTime();
+    const ageMinutes = Math.max(0, (Date.now() - refTime) / (1000 * 60));
+    if (ageMinutes < 15) return { status: 'fresh', message: ageMinutes < 2 ? 'Just now' : `${Math.floor(ageMinutes)} min ago` };
+    if (ageMinutes < 180) return { status: 'fresh', message: `${Math.floor(ageMinutes / 60)}h ${Math.floor(ageMinutes % 60)}m ago` };
+    if (ageMinutes < 720) return { status: 'fair', message: `${Math.floor(ageMinutes / 60)} hours ago` };
     return { status: 'stale', message: `${Math.floor(ageMinutes / 60)} hours ago` };
   };
 
@@ -562,6 +565,13 @@ export function useCottonData(refreshInterval = 60 * 1000) {
       });
 
       setSyncStatus(apiResults.status);
+      setPriceSource(apiResults.priceSource || 'live');
+      if (apiResults.priceFileAge) {
+        const parsedFeedDate = new Date(apiResults.priceFileAge);
+        if (!isNaN(parsedFeedDate.getTime())) {
+          setFeedUpdatedAt(parsedFeedDate);
+        }
+      }
       setLastUpdated(new Date());
     } catch (err) {
       setError(err.message || 'Failed to fetch cotton data');
@@ -626,8 +636,12 @@ export function useCottonData(refreshInterval = 60 * 1000) {
   }, [marketOpen, syncStatus]);
 
   const getFormattedTimestamp = () => {
-    return lastUpdated.toLocaleString('en-IN', {
+    const t = feedUpdatedAt || lastUpdated;
+    return t.toLocaleString('en-IN', {
       timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit'
@@ -651,6 +665,8 @@ export function useCottonData(refreshInterval = 60 * 1000) {
     loading,
     error,
     lastUpdated,
+    feedUpdatedAt,
+    priceSource,
     formattedTimestamp: getFormattedTimestamp(),
     syncStatus,
     freshness: getFreshness(),
