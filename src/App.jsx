@@ -400,6 +400,7 @@ import PriceAnalytics from './components/PriceAnalytics';
 import StateMspTable from './components/StateMspTable';
 import HosieryDesk from './components/HosieryDesk';
 import GlobalMarketDesk from './components/GlobalMarketDesk';
+import AITextileResearchCopilot from './components/AITextileResearchCopilot';
 
 const formatPrice = (val, isINR = false) => {
   if (val == null) return '';
@@ -1241,8 +1242,38 @@ function App() {
     refresh,
     marketOpen,
     marketStatusLabel,
-    lastCloseFormatted
+    lastCloseFormatted,
+    customMillRate,
+    setCustomMillRate,
+    clearCustomMillRate,
+    millRateVariety,
+    setMillRateVariety
   } = useCottonData();
+
+  const [millRateInput, setMillRateInput] = useState('');
+  const [liveJsonMetrics, setLiveJsonMetrics] = useState(null);
+
+  useEffect(() => {
+    if (customMillRate) {
+      setMillRateInput(String(customMillRate));
+    } else {
+      const liveFocusRate =
+        millRateVariety === 'bunny'
+          ? data?.indianCotton?.prices?.types?.[3]?.current
+          : data?.indianCotton?.prices?.types?.[0]?.current;
+      if (liveFocusRate) {
+        setMillRateInput(String(Math.round(liveFocusRate)));
+      }
+    }
+  }, [customMillRate, millRateVariety, data?.indianCotton?.prices?.types]);
+
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL || '/basml-cotton-yarn-dashboard/';
+    fetch(`${base}data/cotton_prices.json?t=${Date.now()}`.replace('//', '/'))
+      .then(res => res.ok ? res.json() : null)
+      .then(json => { if (json) setLiveJsonMetrics(json); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (darkMode) {
@@ -1673,6 +1704,11 @@ function App() {
                     <span className="text-emerald-500 font-bold">▲ +{(((data.indianCotton.prices.types[0].est - data.indianCotton.prices.types[0].current) / data.indianCotton.prices.types[0].current) * 100).toFixed(2)}%</span>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    <span className="text-primary font-bold">★ BUNNY (NCS-145):</span>
+                    <span className="text-on-surface font-black">₹{Math.round(data.indianCotton.prices.types[3]?.current || 64220).toLocaleString('en-IN')}/Candy</span>
+                    <span className="text-emerald-500 font-bold">▲ +1.45%</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <span className="text-outline">SHANKAR-6 (S-6):</span>
                     <span className="text-on-surface font-black">₹{Math.round(data.indianCotton.prices.types[0].current).toLocaleString('en-IN')}/Candy</span>
                     <span className="text-emerald-500 font-bold">▲ +1.50%</span>
@@ -1692,6 +1728,15 @@ function App() {
                     <span className="text-primary font-black">{data.globalCotton.prices.types[1].current.toFixed(2)}¢/lb</span>
                     <span className="text-emerald-500 font-bold">▲ +0.80%</span>
                   </div>
+                  {data.tradingEconomics?.price_usd_lbs && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-outline">TRADINGECONOMICS:</span>
+                      <span className="text-primary font-black">{data.tradingEconomics.price_usd_lbs.toFixed(2)} USd/Lbs</span>
+                      <span className={(data.tradingEconomics.daily_change_pct || 0) < 0 ? 'text-red-500 font-bold' : 'text-emerald-500 font-bold'}>
+                        {(data.tradingEconomics.daily_change_pct || 0) < 0 ? '▼' : '▲'} {data.tradingEconomics.daily_change_pct}%
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-1.5">
                     <span className="text-outline">USD/INR:</span>
                     <span className="text-on-surface font-black">₹{data.exchangeRates.usdInr.toFixed(2)}</span>
@@ -1710,6 +1755,82 @@ function App() {
 
         {/* Dashboard Content Container */}
         <div className="pt-36 px-4 lg:px-6 pb-24 lg:pb-12 flex-1 max-w-none w-full relative z-10 space-y-4">
+          {/* Live Mill / Broker Rate Quick Override Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-900 dark:bg-[#1a1820] text-white px-4 py-3 rounded-2xl border border-primary/30 shadow-lg">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className={`w-2.5 h-2.5 rounded-full ${customMillRate ? 'bg-amber-400 animate-ping' : 'bg-emerald-500 animate-pulse'}`}></span>
+              <span className="font-headline font-bold tracking-wide text-xs sm:text-sm">
+                {customMillRate ? 'BROKER QUOTE OVERRIDE ACTIVE' : 'LIVE MARKET ENGINE ACTIVE'}
+              </span>
+              <span className="text-[11px] font-mono text-slate-300 bg-white/10 px-2 py-0.5 rounded-full">
+                {liveJsonMetrics?.last_updated ? `Feed: ${liveJsonMetrics.last_updated}` : formattedTimestamp}
+              </span>
+              {customMillRate && (
+                <span className="text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">
+                  Manual Mill Input: ₹{customMillRate.toLocaleString('en-IN')}/Cd
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center bg-slate-800/90 border border-slate-700 rounded-xl p-0.5 text-[10px] font-mono">
+                <button
+                  onClick={() => setMillRateVariety('bunny')}
+                  className={`px-2 py-1 rounded-lg font-bold transition-colors cursor-pointer ${millRateVariety === 'bunny' ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'}`}
+                  title="Primary Focus: Bunny (NCS-145 / MECH-1)"
+                >
+                  ★ Bunny
+                </button>
+                <button
+                  onClick={() => setMillRateVariety('shankar6')}
+                  className={`px-2 py-1 rounded-lg font-bold transition-colors cursor-pointer ${millRateVariety === 'shankar6' ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'}`}
+                  title="Switch input benchmark to Shankar-6"
+                >
+                  S-6
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5">
+                <label className="text-[11px] font-mono text-slate-300 whitespace-nowrap">
+                  Today&apos;s {millRateVariety === 'bunny' ? 'Bunny' : 'S-6'} Rate (₹/Candy):
+                </label>
+                <input
+                  type="number"
+                  min="30000"
+                  max="150000"
+                  step="100"
+                  value={millRateInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setMillRateInput(val);
+                    const num = Number(val);
+                    if (num >= 30000 && num <= 150000) {
+                      setCustomMillRate(num, millRateVariety);
+                    }
+                  }}
+                  className="w-24 px-2 py-0.5 bg-slate-950 text-emerald-400 font-mono font-bold text-xs border border-slate-700 rounded text-right focus:outline-none focus:border-primary"
+                  title="Enter broker cotton quote to recalculate all yarn costs & margins live"
+                />
+              </div>
+
+              {customMillRate ? (
+                <button
+                  onClick={clearCustomMillRate}
+                  className="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl text-[10px] font-mono font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                  title="Reset back to automated live market feed"
+                >
+                  <span className="material-symbols-outlined text-xs">restart_alt</span>
+                  Reset to Live
+                </button>
+              ) : null}
+
+              <div className="flex items-center gap-3 pl-2 border-l border-slate-700 text-[11px] font-mono">
+                <span className="text-slate-400">30s Combed Cost: <strong className="text-amber-400">₹{(( (data?.indianCotton?.prices?.types?.[0]?.current || 58300) / (355.62 * 0.80)) - 12 + 62).toFixed(2)}/kg</strong></span>
+                <span className="text-slate-400">Market: <strong className="text-emerald-400">₹{data?.yarns?.india?.prices?.[2]?.current || 278}/kg</strong></span>
+              </div>
+            </div>
+          </div>
+
           <DataTimestamp 
             timestamp={formattedTimestamp} 
             freshness={freshness} 
@@ -1717,7 +1838,7 @@ function App() {
             loading={loading} 
             error={error} 
           />
-          {activeTab === 'global' && <GlobalDashboard data={data.globalCotton} yarns={data.yarns} usdInr={data.exchangeRates?.usdInr} brentCrude={data.brentCrude} darkMode={darkMode} colors={themeColors} subTab={globalSubTab} setSubTab={setGlobalSubTab} />}
+          {activeTab === 'global' && <GlobalDashboard data={data.globalCotton} yarns={data.yarns} usdInr={data.exchangeRates?.usdInr} brentCrude={data.brentCrude} tradingEconomics={data.tradingEconomics} darkMode={darkMode} colors={themeColors} subTab={globalSubTab} setSubTab={setGlobalSubTab} />}
           {activeTab === 'india' && <IndiaDashboard data={data.indianCotton} yarns={data.yarns} darkMode={darkMode} colors={themeColors} subTab={indiaSubTab} setSubTab={setIndiaSubTab} />}
           {activeTab === 'cotton' && <CottonDashboard data={data} darkMode={darkMode} colors={themeColors} />}
           {activeTab === 'yarn' && <YarnDashboard data={data.yarns} cottonData={data.indianCotton} darkMode={darkMode} colors={themeColors} />}
@@ -1755,6 +1876,9 @@ function App() {
           <div className="absolute -bottom-8 right-10 w-16 h-12 bg-surface-variant rounded-full shadow-inner opacity-60"></div>
         </div>
       </div>
+
+      {/* Floating AI Textile Research Copilot */}
+      <AITextileResearchCopilot data={data} darkMode={darkMode} colors={themeColors} />
     </div>
   );
 }
@@ -5255,7 +5379,7 @@ function ImportExportDashboard({ colors, data, subTab = 'import', setSubTab }) {
   );
 }
 
-function GlobalDashboard({ data, yarns, usdInr, brentCrude, darkMode, colors, subTab = 'overview', setSubTab }) {
+function GlobalDashboard({ data, yarns, usdInr, brentCrude, tradingEconomics, darkMode, colors, subTab = 'overview', setSubTab }) {
   const [selectedVariety, setSelectedVariety] = useState('Cotlook A-Index');
 
   const getMovementsKey = (type) => {
@@ -5342,6 +5466,35 @@ function GlobalDashboard({ data, yarns, usdInr, brentCrude, darkMode, colors, su
           </div>
         </div>
       </section>
+
+      {/* Live TradingEconomics Cotton Feed Card */}
+      {tradingEconomics && (
+        <div className="card-chart-green rounded-2xl p-4 border border-emerald-500/25 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 uppercase">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              TradingEconomics Live Benchmark ·{" "}
+              <a href="https://tradingeconomics.com/commodity/cotton" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+                tradingeconomics.com/commodity/cotton ↗
+              </a>
+            </div>
+            <p className="text-xs text-on-surface-variant leading-relaxed">
+              {tradingEconomics.summary}
+            </p>
+          </div>
+          <div className="flex items-center gap-4 shrink-0 font-mono text-xs bg-surface/70 px-3.5 py-2 rounded-xl border border-outline-variant/20">
+            <div>
+              <span className="text-[10px] text-outline block">TE Cotton</span>
+              <strong className="text-base text-primary">{tradingEconomics.price_usd_lbs?.toFixed(2) || '88.78'} USd/Lbs</strong>
+            </div>
+            <div className="border-l border-outline-variant/30 pl-3 text-[11px]">
+              <div>1D: <strong className={(tradingEconomics.daily_change_pct || 0) < 0 ? 'text-rose-600' : 'text-emerald-600'}>{tradingEconomics.daily_change_pct ?? '-'}%</strong></div>
+              <div>1M: <strong className="text-emerald-600">+{tradingEconomics.monthly_change_pct ?? '-'}%</strong></div>
+              <div>YoY: <strong className="text-emerald-600">+{tradingEconomics.yearly_change_pct ?? '-'}%</strong></div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Dashboard Bento Grid */}
       <div className="grid grid-cols-12 gap-gutter">
@@ -7796,6 +7949,7 @@ function DataSourcesDashboard({ data, darkMode, colors }) {
     { category: 'exchanges', name: 'NSE India — National Stock Exchange', type: 'Commodity futures, cotton contracts', update: 'Real-time', link: 'https://www.nseindia.com/market-data/commodity-derivatives', note: 'Alternative exchange for futures trading.' },
     { category: 'exchanges', name: 'Barchart.com (ICE Delayed Futures)', type: 'ICE Cotton (CT) delayed charts, historical contract feeds', update: '10-minute delay', link: 'https://www.barchart.com/futures/quotes/CT*0/interactive-chart', note: 'Free charting library for global cotton indexes.' },
     { category: 'exchanges', name: 'Investing.com — Cotton Futures Portal', type: 'ICE futures, MCX cotton contracts, and global crop news', update: 'Continuous', link: 'https://www.investing.com/commodities/us-cotton-no.2', note: 'Aggregated news and commodity spot price dashboard.' },
+    { category: 'exchanges', name: 'TradingEconomics — Cotton Commodity Benchmark', type: 'Global cotton CFD benchmark, 1D/1M/YoY delta & macro briefs', update: 'Auto-synced every 2 hours', link: 'https://tradingeconomics.com/commodity/cotton', note: 'Integrated directly into BASML price pipeline and AI Research Copilot.' },
 
     // Tamil Nadu Specific
     { category: 'tamil-nadu', name: 'Tamil Nadu Textile Parks Corporation (TNTCAPC)', type: 'Greenfield textile parks, captive wind/solar grid schemes', update: 'Irregular', link: 'https://www.tntextile.tn.gov.in', note: 'Tracks PM MITRA Virudhunagar cluster developments.' },

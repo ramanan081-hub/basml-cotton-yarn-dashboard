@@ -16,6 +16,7 @@ import {
   Cell
 } from 'recharts';
 import { expandedCottonVarieties } from '../expandedData';
+import PrecisionTradingChart from './PrecisionTradingChart';
 
 // Shared Freshness Badge
 function FreshnessBadge() {
@@ -120,8 +121,8 @@ function TradingDeskInfoBox({ selectedName, basePrice = 65000, colors }) {
 }
 
 export default function CottonDashboard({ data, darkMode, colors }) {
-  const [selectedVariety, setSelectedVariety] = useState('Shankar-6');
-  const [selectedCalculatorVariety, setSelectedCalculatorVariety] = useState('Shankar-6');
+  const [selectedVariety, setSelectedVariety] = useState('Bunny Cotton');
+  const [selectedCalculatorVariety, setSelectedCalculatorVariety] = useState('Bunny Cotton');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Noise list
@@ -300,6 +301,91 @@ export default function CottonDashboard({ data, darkMode, colors }) {
             Unified Cotton Market Intel & Forecast
           </h2>
           <p className="font-mono text-xs text-on-surface-variant mt-1">Real-time trading desk, mandi parity benchmarks, and CCI buffer stock tracking</p>
+        </div>
+        <button
+          onClick={() => {
+            setSelectedVariety('Bunny Cotton');
+            setSelectedCalculatorVariety('Bunny Cotton');
+          }}
+          className="px-3.5 py-2 rounded-xl bg-primary/15 hover:bg-primary/25 border border-primary/30 text-primary text-xs font-mono font-bold flex items-center gap-2 transition-colors self-start md:self-auto cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-sm">star</span>
+          Priority Mill Focus: Bunny (NCS-145)
+        </button>
+      </div>
+
+      {/* Priority Mill Focus: Bunny (NCS-145 / MECH-1) & TradingEconomics Global Cotton Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="card-table-orange rounded-xl p-5 border border-primary/30 shadow-sm flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-primary/15 text-primary border border-primary/30 uppercase">
+                ★ Primary Mill Cotton Focus
+              </span>
+              <h3 className="text-lg font-headline font-black text-on-surface mt-1">
+                Bunny Cotton (NCS-145 / MECH-1)
+              </h3>
+              <p className="text-[11px] font-mono text-on-surface-variant">
+                Telangana · Maharashtra · MP | Staple: 28.5–30.5mm | GOT: 34.5–35% | Micronaire: 3.8–4.2
+              </p>
+            </div>
+            <div className="text-right font-mono shrink-0">
+              <div className="text-xl font-black text-primary">
+                ₹{(data?.indianCotton?.prices?.types?.[3]?.current || 64220).toLocaleString('en-IN')}/Cd
+              </div>
+              <div className="text-[11px] text-on-surface-variant">
+                ₹{Math.round((data?.indianCotton?.prices?.types?.[3]?.current || 64220) / 2.09188).toLocaleString('en-IN')}/Bale · ₹{((data?.indianCotton?.prices?.types?.[3]?.current || 64220) / 355.62).toFixed(2)}/kg
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-[10px] font-mono pt-2 border-t border-outline-variant/20">
+            <div className="bg-surface/60 rounded-lg p-2">
+              <span className="text-outline block">Strength</span>
+              <strong className="text-on-surface">29.0+ g/tex</strong>
+            </div>
+            <div className="bg-surface/60 rounded-lg p-2">
+              <span className="text-outline block">30s/40s Combed</span>
+              <strong className="text-emerald-600">Low Noil Loss</strong>
+            </div>
+            <div className="bg-surface/60 rounded-lg p-2">
+              <span className="text-outline block">vs Shankar-6</span>
+              <strong className="text-primary">+₹{((data?.indianCotton?.prices?.types?.[3]?.current || 64220) - (data?.indianCotton?.prices?.types?.[0]?.current || 58300)).toLocaleString('en-IN')}/Cd</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-chart-green rounded-xl p-5 border border-emerald-500/30 shadow-sm flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 uppercase">
+                🌐 Live TradingEconomics Benchmark
+              </span>
+              <h3 className="text-lg font-headline font-black text-on-surface mt-1 flex items-center gap-2">
+                Cotton CFD / Global Benchmark
+                <a
+                  href="https://tradingeconomics.com/commodity/cotton"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[10px] font-mono text-primary hover:underline inline-flex items-center gap-0.5"
+                >
+                  tradingeconomics.com ↗
+                </a>
+              </h3>
+            </div>
+            <div className="text-right font-mono shrink-0">
+              <div className="text-xl font-black text-emerald-700 dark:text-emerald-400">
+                {(data?.tradingEconomics?.price_usd_lbs || data?.globalCotton?.prices?.types?.[1]?.current || 88.78).toFixed(2)} USd/Lbs
+              </div>
+              <div className="text-[11px] text-on-surface-variant">
+                1D: <strong className={(data?.tradingEconomics?.daily_change_pct || -2.75) < 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                  {data?.tradingEconomics?.daily_change_pct !== undefined && data?.tradingEconomics?.daily_change_pct !== null ? `${data.tradingEconomics.daily_change_pct}%` : '-2.75%'}
+                </strong> · 1M: <strong className="text-emerald-600">+{data?.tradingEconomics?.monthly_change_pct ?? 7.6}%</strong> · YoY: <strong className="text-emerald-600">+{data?.tradingEconomics?.yearly_change_pct ?? 39.09}%</strong>
+              </div>
+            </div>
+          </div>
+          <p className="text-[11px] text-on-surface-variant leading-relaxed pt-2 border-t border-outline-variant/20">
+            {data?.tradingEconomics?.summary || 'Cotton benchmark tracked against ICE Futures & TradingEconomics live CFD pricing, updated automatically alongside USD/INR parity.'}
+          </p>
         </div>
       </div>
 
@@ -489,8 +575,8 @@ export default function CottonDashboard({ data, darkMode, colors }) {
                 onChange={(e) => setSelectedCalculatorVariety(e.target.value)}
                 className="w-full bg-surface-container-high border border-outline-variant/30 rounded-lg p-2 text-xs text-on-surface font-mono focus:outline-none focus:border-primary"
               >
-                {allCottons.map(v => (
-                  <option key={v.name} value={v.name}>{v.name}</option>
+                {allCottons.map((v, idx) => (
+                  <option key={v.id || `${v.name}-${idx}`} value={v.name}>{v.name}</option>
                 ))}
               </select>
             </div>
@@ -572,15 +658,24 @@ export default function CottonDashboard({ data, darkMode, colors }) {
         </div>
       </div>
 
-      {/* Spot Price Line Chart Desk */}
+      {/* High-Precision Industrial Trading & Indicators Desk */}
+      <PrecisionTradingChart
+        varietyName={selectedVariety}
+        basePrice={activeVarietyObj?.base || 58300}
+        importParity={Math.round((data?.globalCotton?.prices?.types?.[1]?.current || 77.22) * 2.20462 / 100 * (data?.exchangeRates?.usdInr || 94.66) * 355.62 * 1.11)}
+        colors={colors}
+        darkMode={darkMode}
+      />
+
+      {/* Spot Price Line Chart Desk & Variety Profile */}
       <div className="card-chart-green rounded-xl p-6">
         <TradingDeskInfoBox selectedName={selectedVariety} basePrice={activeVarietyObj?.base} colors={colors} />
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 glass-card rounded-xl p-5 border border-outline-variant/20 bg-surface-container-low">
+          <div className="lg:col-span-2 glass-card rounded-xl p-5 border border-outline-variant/20 bg-surface-container-low/60">
             <h4 className="text-sm font-bold text-on-surface font-headline mb-4 flex items-center gap-2">
               <span className="material-symbols-outlined text-primary">show_chart</span>
-              60-Day Price Trend Path
+              Continuous Price Trajectory
             </h4>
             <div className="h-[280px] font-mono">
               <ResponsiveContainer width="100%" height="100%">

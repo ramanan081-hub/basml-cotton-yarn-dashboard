@@ -145,10 +145,22 @@ export default function YarnDashboard({ data, cottonData, darkMode, colors }) {
     return 250;
   };
 
-  // Compile yarn list
+  // Compile yarn list (deduplicate names so React option keys stay unique)
   const allYarns = useMemo(() => {
+    const seenNames = new Set();
     return expandedYarnVarieties
       .filter(item => !noiseIds.includes(item.id) && item.name)
+      .filter(item => {
+        if (item.id && item.id.endsWith('_static')) {
+          const hasNonStatic = expandedYarnVarieties.some(
+            other => other.name === item.name && other.id !== item.id
+          );
+          if (hasNonStatic) return false;
+        }
+        if (seenNames.has(item.name)) return false;
+        seenNames.add(item.name);
+        return true;
+      })
       .map(item => {
         let base = parseBasePrice(item.price);
         
@@ -501,8 +513,8 @@ export default function YarnDashboard({ data, cottonData, darkMode, colors }) {
                 onChange={(e) => setSelectedCalculatorYarn(e.target.value)}
                 className="w-full bg-surface-container-high border border-outline-variant/30 rounded-lg p-2 text-xs text-on-surface font-mono focus:outline-none focus:border-primary"
               >
-                {allYarns.map(y => (
-                  <option key={y.name} value={y.name}>{y.name}</option>
+                {allYarns.map((y, idx) => (
+                  <option key={y.id || `${y.name}-${idx}`} value={y.name}>{y.name}</option>
                 ))}
               </select>
             </div>

@@ -47,7 +47,119 @@ export function useCottonData(refreshInterval = 60 * 1000) {
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [syncStatus, setSyncStatus] = useState('syncing');
   const [marketOpen, setMarketOpen] = useState(isMarketOpen);
+  const [customMillRate, setCustomMillRateState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('basml_custom_mill_rate');
+      return saved ? Number(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [millRateVariety, setMillRateVarietyState] = useState(() => {
+    try {
+      return localStorage.getItem('basml_mill_rate_variety') || 'bunny';
+    } catch {
+      return 'bunny';
+    }
+  });
   const lastCloseRef = useRef(null); // stores the last price snapshot when market closed
+
+  const recalculateFromShankar6 = (baseData, inputRate, variety = 'bunny') => {
+    const shankar6Spot = variety === 'bunny' ? Math.round(inputRate / 1.096) : Math.round(inputRate);
+    const bunnySpot = variety === 'bunny' ? Math.round(inputRate) : Math.floor(shankar6Spot * 1.096);
+    const updated = JSON.parse(JSON.stringify(baseData));
+    if (updated.indianCotton?.prices?.types) {
+      const types = updated.indianCotton.prices.types;
+      types[0].current = shankar6Spot;
+      types[0].est = Math.floor(shankar6Spot * 1.015);
+      types[1].current = Math.floor(shankar6Spot * 1.07);
+      types[1].est = Math.floor(types[1].current * 1.015);
+      types[2].current = Math.floor(shankar6Spot * 1.35);
+      types[2].est = Math.floor(types[2].current * 1.02);
+      types[3].current = bunnySpot;
+      types[3].est = Math.floor(bunnySpot * 1.015);
+      types[4].current = Math.floor(shankar6Spot * 1.02);
+      types[4].est = Math.floor(types[4].current * 1.015);
+      types[5].current = Math.floor(shankar6Spot * 0.93);
+      types[5].est = Math.floor(types[5].current * 1.015);
+      types[6].current = Math.floor(shankar6Spot * 0.96);
+      types[6].est = Math.floor(types[6].current * 1.015);
+      types[7].current = Math.floor(shankar6Spot * 0.69);
+      types[7].est = Math.floor(types[7].current * 1.015);
+
+      if (updated.indianCotton.prices.monthlyTrend?.[11]) {
+        updated.indianCotton.prices.monthlyTrend[11].Shankar6 = shankar6Spot;
+        updated.indianCotton.prices.monthlyTrend[11].MCU5 = types[1].current;
+        updated.indianCotton.prices.monthlyTrend[11].J34 = types[6].current;
+      }
+    }
+    if (updated.yarns?.india?.prices) {
+      const prices = updated.yarns.india.prices;
+      prices[0].current = Math.floor((shankar6Spot / 356) * 1.0 + 40);
+      prices[0].est = Math.floor(prices[0].current * 1.035);
+      prices[1].current = Math.floor((shankar6Spot / 356) * 1.1 + 45);
+      prices[1].est = Math.floor(prices[1].current * 1.03);
+      prices[2].current = Math.floor((shankar6Spot / 356) * 1.25 + 65);
+      prices[2].est = Math.floor(prices[2].current * 1.035);
+      prices[3].current = Math.floor((shankar6Spot / 356) * 1.30 + 95);
+      prices[3].est = Math.floor(prices[3].current * 1.045);
+      prices[4].current = Math.floor((shankar6Spot / 356) * 1.6 + 160);
+      prices[4].est = Math.floor(prices[4].current * 1.035);
+      prices[5].current = Math.floor((shankar6Spot / 356) * 2.0 + 265);
+      prices[5].est = Math.floor(prices[5].current * 1.035);
+      prices[6].current = Math.floor((shankar6Spot / 356) * 2.3 + 360);
+      prices[6].est = Math.floor(prices[6].current * 1.035);
+      prices[7].current = Math.floor(prices[2].current * 1.23);
+      prices[7].est = Math.floor(prices[7].current * 1.04);
+      prices[8].current = Math.floor(prices[1].current * 0.85);
+      prices[8].est = Math.floor(prices[8].current * 1.02);
+    }
+    if (updated.yarns?.hosieryWeaving?.counts) {
+      const hw = updated.yarns.hosieryWeaving;
+      const baseRaw = shankar6Spot / 356;
+      hw.counts[0].combedHosiery = Math.floor(baseRaw * 1.15 + 52);
+      hw.counts[0].cardedHosiery = Math.floor(baseRaw * 1.12 + 40);
+      hw.counts[0].combedWeaving = Math.floor(baseRaw * 1.15 + 42);
+      hw.counts[1].combedHosiery = Math.floor(baseRaw * 1.18 + 55);
+      hw.counts[1].cardedHosiery = Math.floor(baseRaw * 1.15 + 43);
+      hw.counts[1].combedWeaving = Math.floor(baseRaw * 1.18 + 45);
+      hw.counts[2].combedHosiery = Math.floor(baseRaw * 1.25 + 65);
+      hw.counts[2].cardedHosiery = Math.floor(baseRaw * 1.21 + 50);
+      hw.counts[2].combedWeaving = Math.floor(baseRaw * 1.25 + 55);
+      hw.counts[3].combedHosiery = Math.floor(baseRaw * 1.28 + 70);
+      hw.counts[3].cardedHosiery = Math.floor(baseRaw * 1.24 + 55);
+      hw.counts[3].combedWeaving = Math.floor(baseRaw * 1.28 + 60);
+      hw.counts[4].combedHosiery = Math.floor(baseRaw * 1.32 + 80);
+      hw.counts[4].cardedHosiery = Math.floor(baseRaw * 1.28 + 62);
+      hw.counts[4].combedWeaving = Math.floor(baseRaw * 1.32 + 70);
+    }
+    return updated;
+  };
+
+  const setCustomMillRate = useCallback((rate, varietyOverride) => {
+    const activeVar = varietyOverride || millRateVariety;
+    if (rate && !isNaN(rate) && rate >= 30000 && rate <= 150000) {
+      const cleanRate = Math.round(Number(rate));
+      setCustomMillRateState(cleanRate);
+      if (varietyOverride) {
+        setMillRateVarietyState(varietyOverride);
+        try { localStorage.setItem('basml_mill_rate_variety', varietyOverride); } catch {}
+      }
+      try { localStorage.setItem('basml_custom_mill_rate', String(cleanRate)); } catch {}
+      setData(prev => recalculateFromShankar6(prev, cleanRate, activeVar));
+    } else if (rate === null) {
+      setCustomMillRateState(null);
+      try { localStorage.removeItem('basml_custom_mill_rate'); } catch {}
+    }
+  }, [millRateVariety]);
+
+  const setMillRateVariety = useCallback((variety) => {
+    setMillRateVarietyState(variety);
+    try { localStorage.setItem('basml_mill_rate_variety', variety); } catch {}
+    if (customMillRate) {
+      setData(prev => recalculateFromShankar6(prev, customMillRate, variety));
+    }
+  }, [customMillRate]);
 
   const getFreshness = () => {
     const ageMinutes = (Date.now() - lastUpdated.getTime()) / (1000 * 60);
@@ -75,6 +187,7 @@ export function useCottonData(refreshInterval = 60 * 1000) {
           updated.exchangeRates.eurInr = eurInr;
         }
         updated.brentCrude = brentCrude;
+        updated.tradingEconomics = apiResults.tradingEconomics || null;
 
         // Dynamically update global cotton prices
         if (updated.globalCotton && updated.globalCotton.prices && updated.globalCotton.prices.types) {
@@ -423,6 +536,21 @@ export function useCottonData(refreshInterval = 60 * 1000) {
         // Kapas micro-walk: ONLY when market is open
         // When closed we keep the frozen last-close snapshot
         // ----------------------------------------------------------------
+        // Kapas micro-walk: ONLY when market is open and no custom broker override
+        // When closed or overridden we keep the deterministic/broker snapshot
+        // ----------------------------------------------------------------
+        let currentCustomRate = null;
+        let currentCustomVariety = 'bunny';
+        try {
+          const saved = localStorage.getItem('basml_custom_mill_rate');
+          if (saved && Number(saved) >= 30000) currentCustomRate = Number(saved);
+          currentCustomVariety = localStorage.getItem('basml_mill_rate_variety') || 'bunny';
+        } catch {}
+
+        if (currentCustomRate) {
+          return recalculateFromShankar6(updated, currentCustomRate, currentCustomVariety);
+        }
+
         if (isMarketOpen()) {
           const shankar6Spot = updated.indianCotton.prices.types[0].current;
           const kapasMandiArrivalSpot = shankar6Spot + Math.floor(Math.random() * 160) - 80;
@@ -442,6 +570,13 @@ export function useCottonData(refreshInterval = 60 * 1000) {
       setLoading(false);
     }
   }, []);
+
+  const clearCustomMillRate = useCallback(async () => {
+    setCustomMillRateState(null);
+    try { localStorage.removeItem('basml_custom_mill_rate'); } catch {}
+    clearCache();
+    await loadData();
+  }, [loadData]);
 
   const refresh = useCallback(async () => {
     clearCache();
@@ -522,7 +657,12 @@ export function useCottonData(refreshInterval = 60 * 1000) {
     refresh,
     marketOpen,
     marketStatusLabel: marketOpen ? 'Live' : getMarketStatusLabel(),
-    lastCloseFormatted: getLastCloseFormatted()
+    lastCloseFormatted: getLastCloseFormatted(),
+    customMillRate,
+    setCustomMillRate,
+    clearCustomMillRate,
+    millRateVariety,
+    setMillRateVariety
   };
 }
 

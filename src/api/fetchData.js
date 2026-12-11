@@ -200,6 +200,7 @@ export async function fetchAllCottonData() {
     exchangeRates: { usdInr, eurInr, success: rateSuccess || fileSuccess },
     iceCotton: { price: iceCottonPrice, success: iceSuccess || fileSuccess },
     brentCrude: brentCrude,
+    tradingEconomics: priceFile?.tradingEconomics || null,
     fetchTime: new Date(),
     status,
     priceSource: priceFile?.source || (iceSuccess ? 'live-proxy' : 'baseline'),

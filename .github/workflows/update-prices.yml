@@ -32,18 +32,25 @@ jobs:
           git checkout main
           git reset --hard origin/main
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
 
-      - name: Fetch live ICE Cotton & Exchange Rate prices
-        run: node scripts/update-prices.cjs
+      - name: Fetch live ICE Cotton & Exchange Rate prices (Python & Node)
+        run: |
+          python scripts/fetch_prices.py
+          node scripts/update-prices.cjs
 
       - name: Commit updated prices
         run: |
-          git add public/market-prices.json
+          git add public/market-prices.json public/cotton_prices.json public/data/cotton_prices.json
           if git diff --staged --quiet; then
             echo "No price changes to commit"
           else
