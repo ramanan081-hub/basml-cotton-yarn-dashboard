@@ -1,15 +1,15 @@
 {
-  "last_updated": "13 Dec 2026, 2:51 pm IST",
-  "iso_timestamp": "2026-12-13T09:21:04.971Z",
+  "last_updated": "14 Dec 2026, 6:57 am IST",
+  "iso_timestamp": "2026-12-14T01:27:37.232Z",
   "primary_focus_variety": "Bunny (NCS-145 / MECH-1)",
-  "usd_inr": 92.42,
-  "eur_inr": 99.64,
-  "brent_crude": 83.04,
+  "usd_inr": 92.32,
+  "eur_inr": 99.57,
+  "brent_crude": 83.47,
   "ice_cotton_cents": 92.23,
-  "ice_parity_candy": 66827,
-  "bunny_spot": 75878,
-  "shankar6_spot": 69232,
-  "mcu5_spot": 74078,
+  "ice_parity_candy": 66755,
+  "bunny_spot": 75797,
+  "shankar6_spot": 69158,
+  "mcu5_spot": 73999,
   "msp_floor": 61500,
   "trading_economics": {
     "source": "TradingEconomics",
@@ -23,30 +23,30 @@
   "yarn_metrics": {
     "20s_carded": {
       "name": "20s Carded Cotton Yarn",
-      "clean_cotton": 213.93,
+      "clean_cotton": 213.71,
       "conversion": 42,
-      "total_cost": 255.93,
+      "total_cost": 255.71,
       "market_price": 258
     },
     "30s_combed": {
       "name": "30s Combed Cotton Yarn",
-      "clean_cotton": 231.35,
+      "clean_cotton": 231.09,
       "conversion": 62,
-      "total_cost": 293.35,
-      "market_price": 308
+      "total_cost": 293.09,
+      "market_price": 307
     },
     "bunny_30s_combed": {
       "name": "30s Combed (Bunny NCS-145 Feed)",
-      "clean_cotton": 251.42,
+      "clean_cotton": 251.14,
       "conversion": 62,
-      "total_cost": 313.42,
-      "market_price": 312
+      "total_cost": 313.14,
+      "market_price": 311
     },
     "40s_compact": {
       "name": "40s Compact Cotton Yarn",
-      "clean_cotton": 238.83,
+      "clean_cotton": 238.56,
       "conversion": 92,
-      "total_cost": 330.83,
+      "total_cost": 330.56,
       "market_price": 347
     }
   }
