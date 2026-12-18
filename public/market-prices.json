@@ -1,20 +1,20 @@
 {
-  "iceCottonCentsPerLb": 89.74,
-  "usdInr": 92.28,
-  "eurInr": 99.06,
-  "brentCrude": 87.36,
-  "bunnyCandyInr": 73719,
-  "shankar6CandyInr": 67262,
+  "iceCottonCentsPerLb": 90.22,
+  "usdInr": 92.39,
+  "eurInr": 99.1,
+  "brentCrude": 87.46,
+  "bunnyCandyInr": 74201,
+  "shankar6CandyInr": 67702,
   "tradingEconomics": {
     "source": "TradingEconomics",
     "url": "https://tradingeconomics.com/commodity/cotton",
-    "price_usd_lbs": 89.74,
-    "daily_change_pct": 0.4,
-    "monthly_change_pct": 13.77,
-    "yearly_change_pct": 41.3,
-    "summary": "Cotton rose to 89.74 USd/Lbs on December 17, 2026, up 0.40% from the previous day. Over the past month, Cotton's price has risen 13.77%, and is up 41.30% compared to the same time last year, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
+    "price_usd_lbs": 90.2,
+    "daily_change_pct": 0.62,
+    "monthly_change_pct": 13.45,
+    "yearly_change_pct": 41.49,
+    "summary": "Cotton rose to 90.20 USd/Lbs on December 18, 2026, up 0.62% from the previous day. Over the past month, Cotton's price has risen 13.45%, and is up 41.49% compared to the same time last year, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
   },
-  "lastUpdated": "2026-12-18T01:04:56.231Z",
+  "lastUpdated": "2026-12-18T07:30:52.528Z",
   "source": "yahoo-CT=F",
   "erSource": "yahoo-finance-live",
   "note": "Auto-updated every 2 hours by GitHub Actions (Yahoo Finance + TradingEconomics + Open ER-API)."
