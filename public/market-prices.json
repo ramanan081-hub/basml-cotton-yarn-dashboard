@@ -8,13 +8,13 @@
   "tradingEconomics": {
     "source": "TradingEconomics",
     "url": "https://tradingeconomics.com/commodity/cotton",
-    "price_usd_lbs": 91.8,
-    "daily_change_pct": 2.4,
-    "monthly_change_pct": 15.46,
-    "yearly_change_pct": 44,
-    "summary": "Cotton rose to 91.80 USd/Lbs on December 18, 2026, up 2.40% from the previous day. Over the past month, Cotton's price has risen 15.46%, and is up 44.00% compared to the same time last year, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
+    "price_usd_lbs": 91.82,
+    "daily_change_pct": 2.42,
+    "monthly_change_pct": 15.48,
+    "yearly_change_pct": 44.03,
+    "summary": "Cotton rose to 91.82 USd/Lbs on December 18, 2026, up 2.42% from the previous day. Over the past month, Cotton's price has risen 15.48%, and is up 44.03% compared to the same time last year, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
   },
-  "lastUpdated": "2026-12-19T13:42:57.593Z",
+  "lastUpdated": "2026-12-19T17:58:18.802Z",
   "source": "yahoo-CT=F",
   "erSource": "yahoo-finance-live",
   "note": "Auto-updated every 2 hours by GitHub Actions (Yahoo Finance + TradingEconomics + Open ER-API)."
