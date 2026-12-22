@@ -4,7 +4,7 @@ on:
   push:
     branches: ['main']
   workflow_run:
-    workflows: ['Update Market Prices (Every 2 Hours)']
+    workflows: ['Update Market Prices (Every 30 Mins)']
     types: [completed]
   schedule:
     # Daily safety rebuild at 12:30 UTC (06:00 PM IST) to keep Pages synced even if workflow_run is skipped

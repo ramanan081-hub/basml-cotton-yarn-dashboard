@@ -78,18 +78,18 @@ function PresentationDashboard({ data, darkMode, colors }) {
               <path d="M50 25 C40 10 20 20 30 40 C15 45 20 65 35 60 C40 75 60 75 65 60 C80 65 85 45 70 40 C80 20 60 10 50 25 Z" />
               <path d="M50 55 L50 85" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
             </svg>
-            BASML Group
+            Cotton Yarn Analysis
           </div>
           <h1 className="text-3xl md:text-4xl font-headline font-black text-on-primary-container tracking-tight leading-none uppercase">
-            Cotton & Yarn Market Analysis
+            Cotton &amp; Yarn Market Analysis
           </h1>
           <p className="text-xs font-sans font-medium text-on-primary-container/80 max-w-md mx-auto">
-            Strategic Procurement, Price Forecasts & Infrastructure Initiatives
+            Strategic Procurement, Price Forecasts &amp; Infrastructure Initiatives
           </p>
           <div className="border-t border-on-primary-container/20 pt-4 flex flex-wrap justify-center gap-x-8 gap-y-2 text-[9px] font-mono font-bold text-on-primary-container/70">
-            <span>PREPARED FOR: BOARD OF DIRECTORS</span>
-            <span>FOCUS: INDIA & TAMIL NADU YARN MARKETS</span>
-            <span>WWW.BASMLCOTTON.COM</span>
+            <span>PREPARED FOR: MILL MANAGEMENT</span>
+            <span>FOCUS: INDIA &amp; TAMIL NADU YARN MARKETS</span>
+            <span>cotton.yarn,analysis.website</span>
           </div>
         </div>
       </div>
@@ -1260,7 +1260,9 @@ function App() {
     setCustomMillRate,
     clearCustomMillRate,
     millRateVariety,
-    setMillRateVariety
+    setMillRateVariety,
+    apiHealth,
+    priceSource
   } = useCottonData();
 
   const [millRateInput, setMillRateInput] = useState('');
@@ -1281,12 +1283,10 @@ function App() {
   }, [customMillRate, millRateVariety, data?.indianCotton?.prices?.types]);
 
   useEffect(() => {
-    const base = import.meta.env.BASE_URL || '/basml-cotton-yarn-dashboard/';
-    fetch(`${base}data/cotton_prices.json?t=${Date.now()}`.replace('//', '/'))
-      .then(res => res.ok ? res.json() : null)
-      .then(json => { if (json) setLiveJsonMetrics(json); })
-      .catch(() => {});
-  }, []);
+    if (data?.cottonMetrics) {
+      setLiveJsonMetrics(data.cottonMetrics);
+    }
+  }, [data?.cottonMetrics]);
 
   useEffect(() => {
     if (darkMode) {
@@ -1500,14 +1500,14 @@ function App() {
           <div className="flex items-center gap-2.5">
             <img 
               src={`${import.meta.env.BASE_URL}logo.png`} 
-              alt="BASML Logo" 
+              alt="Cotton Yarn Logo" 
               className="w-10 h-10 object-contain rounded-lg border border-outline-variant/20 shadow-sm"
             />
             <div>
               <h1 className="font-headline text-md font-black tracking-tight text-primary leading-tight">
-                <span className="liquid-glass-text">BASML Analytics</span>
+                <span className="liquid-glass-text">Cotton Analytics</span>
               </h1>
-              <p className="font-mono text-[9px] text-on-surface-variant uppercase tracking-wider font-bold">Cotton & Yarn</p>
+              <p className="font-mono text-[9px] text-on-surface-variant uppercase tracking-wider font-bold">Cotton &amp; Yarn</p>
             </div>
           </div>
           <button 
@@ -1540,11 +1540,11 @@ function App() {
               <div className="flex items-center gap-2">
                 <img 
                   src={`${import.meta.env.BASE_URL}logo.png`} 
-                  alt="BASML Logo" 
+                  alt="Cotton Yarn Logo" 
                   className="w-8 h-8 object-contain rounded-lg border border-outline-variant/20"
                 />
                 <h1 className="font-headline text-sm font-black tracking-tight text-primary leading-tight">
-                  <span className="liquid-glass-text">BASML Analytics</span>
+                  <span className="liquid-glass-text">Cotton Analytics</span>
                 </h1>
               </div>
               <button onClick={() => setSidebarOpen(false)} className="text-on-surface-variant">
@@ -1590,11 +1590,11 @@ function App() {
             )}
             <img 
               src={`${import.meta.env.BASE_URL}logo.png`} 
-              alt="BASML Logo" 
+              alt="Cotton Yarn Logo" 
               className="w-8 h-8 object-contain rounded-lg border border-outline-variant/20 shadow-sm"
             />
-            <span className="font-headline text-xs sm:text-base lg:text-lg font-bold text-primary tracking-tight truncate max-w-[140px] sm:max-w-none">
-              BASML.COTTON.YARN.ANALYSIS
+            <span className="font-headline text-xs sm:text-base lg:text-lg font-bold text-primary tracking-tight truncate max-w-[170px] sm:max-w-none">
+              cotton.yarn,analysis.website
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-container/20 text-primary border border-primary/20">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
@@ -1866,8 +1866,8 @@ function App() {
         {/* Footer */}
         <footer className="px-6 md:px-8 py-8 border-t border-outline-variant bg-surface-container-low text-on-surface-variant text-xs flex flex-col sm:flex-row justify-between items-center gap-4 mb-0">
           <div>
-            <p className="font-mono font-semibold">© 2026 BASML.COTTON.YARN.ANALYSIS</p>
-            <p className="opacity-70 mt-0.5">Confidential Industrial Intelligence - Internal Use Only</p>
+            <p className="font-mono font-semibold">© 2026 cotton.yarn,analysis.website</p>
+            <p className="opacity-70 mt-0.5">Industrial Cotton &amp; Yarn Live Market Intelligence</p>
           </div>
           <div className="flex gap-6 font-mono">
             <a href="#" className="hover:text-primary transition-colors">Privacy Protocol</a>

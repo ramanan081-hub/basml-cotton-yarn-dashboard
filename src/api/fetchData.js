@@ -1,230 +1,223 @@
 // src/api/fetchData.js
-// Market data fetching strategy for GitHub Pages (static hosting)
+// Self-Healing Multi-Source Live Market Data Engine for cotton.yarn,analysis.website
 //
-// PRIMARY:  /basml-cotton-yarn-dashboard/market-prices.json
-//           → Updated daily by GitHub Actions (server-side, no CORS)
-//           → Served from same origin — 100% reliable, zero CORS issues
-//
-// FALLBACK: Live APIs (exchange rates work fine; ICE Cotton via proxies may fail)
+// Strategy for ultra-fast, anti-stale updates:
+//   1. In parallel: fetch same-origin JSON + GitHub Raw live repo JSON (picks newer timestamp)
+//   2. Always fetch live CORS-friendly FX rates (open.er-api / frankfurter / exchangerate-api)
+//   3. In localhost dev mode, also fetch live Yahoo Finance CT=F (ICE Cotton) & BZ=F (Brent Crude)
+//   4. AI Anomaly Guardrail validates every number before committing to dashboard state
 
 const BASE_PATH = import.meta.env.BASE_URL || '/basml-cotton-yarn-dashboard/';
 const PRICES_JSON_URL = `${BASE_PATH}market-prices.json`.replace('//', '/');
+const COTTON_METRICS_URL = `${BASE_PATH}data/cotton_prices.json`.replace('//', '/');
 const RAW_GITHUB_PRICES_URL = 'https://raw.githubusercontent.com/ramanan081-hub/basml-cotton-yarn-dashboard/main/public/market-prices.json';
+const RAW_GITHUB_COTTON_URL = 'https://raw.githubusercontent.com/ramanan081-hub/basml-cotton-yarn-dashboard/main/public/data/cotton_prices.json';
 
-// Cache
+// Fast 30-second cache so manual refresh or tab focus updates almost immediately
 let dataCache = null;
 let lastFetchTime = 0;
-const CACHE_EXPIRY = 5 * 60 * 1000; // 5 minutes
+const CACHE_EXPIRY = 30 * 1000;
+
+function isValidNumber(val, min, max) {
+  return typeof val === 'number' && Number.isFinite(val) && val >= min && val <= max;
+}
 
 function isValidPricePayload(json) {
   return (
     json &&
-    typeof json.iceCottonCentsPerLb === 'number' &&
-    typeof json.usdInr === 'number' &&
-    json.iceCottonCentsPerLb > 40 &&
-    json.usdInr > 50
+    isValidNumber(json.iceCottonCentsPerLb, 40, 220) &&
+    isValidNumber(json.usdInr, 50, 140)
   );
 }
 
-async function fetchJsonWithTimeout(url) {
+async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
   try {
-    const res = await fetch(url + '?t=' + Date.now(), {
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}t=${Date.now()}`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(6000)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     if (!res.ok) return null;
-    const json = await res.json();
-    return isValidPricePayload(json) ? json : null;
+    return await res.json();
   } catch {
     return null;
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Step 1: Read today's prices from BOTH same-origin file AND raw GitHub repo
-// Picks whichever file has the NEWER lastUpdated timestamp so CDN cache or
-// delayed Pages rebuilds NEVER serve stale weeks-old numbers.
-// ─────────────────────────────────────────────────────────────────────────────
 async function fetchFromPriceFile() {
   const [localJson, rawJson] = await Promise.all([
     fetchJsonWithTimeout(PRICES_JSON_URL),
     fetchJsonWithTimeout(RAW_GITHUB_PRICES_URL)
   ]);
 
-  let chosen = localJson;
-  if (rawJson && localJson) {
-    const localTime = localJson.lastUpdated ? new Date(localJson.lastUpdated).getTime() : 0;
-    const rawTime = rawJson.lastUpdated ? new Date(rawJson.lastUpdated).getTime() : 0;
+  const validLocal = isValidPricePayload(localJson) ? localJson : null;
+  const validRaw = isValidPricePayload(rawJson) ? rawJson : null;
+
+  let chosen = validLocal;
+  let originTag = 'same-origin';
+
+  if (validRaw && validLocal) {
+    const localTime = validLocal.lastUpdated ? new Date(validLocal.lastUpdated).getTime() : 0;
+    const rawTime = validRaw.lastUpdated ? new Date(validRaw.lastUpdated).getTime() : 0;
     if (rawTime > localTime) {
-      chosen = rawJson;
+      chosen = validRaw;
+      originTag = 'github-raw-live';
     }
-  } else if (rawJson) {
-    chosen = rawJson;
+  } else if (validRaw) {
+    chosen = validRaw;
+    originTag = 'github-raw-live';
   }
 
-  if (chosen) {
-    console.info(
-      `[BASML] Prices loaded — ICE: ${chosen.iceCottonCentsPerLb}¢/lb, ` +
-      `USD/INR: ₹${chosen.usdInr}, Source: ${chosen.source || 'file'}, ` +
-      `Updated: ${chosen.lastUpdated || 'unknown'}`
-    );
-  }
-  return chosen;
+  return chosen ? { ...chosen, _originTag: originTag } : null;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Step 2a: Fetch exchange rates live (CORS-friendly public APIs)
-// ─────────────────────────────────────────────────────────────────────────────
+export async function fetchCottonMetricsJson() {
+  const [localJson, rawJson] = await Promise.all([
+    fetchJsonWithTimeout(COTTON_METRICS_URL),
+    fetchJsonWithTimeout(RAW_GITHUB_COTTON_URL)
+  ]);
+
+  if (rawJson?.iso_timestamp && localJson?.iso_timestamp) {
+    return new Date(rawJson.iso_timestamp).getTime() > new Date(localJson.iso_timestamp).getTime()
+      ? rawJson
+      : localJson;
+  }
+  return rawJson || localJson || null;
+}
+
+// Live CORS-friendly Exchange Rates (runs on every sync for real-time INR accuracy)
 export async function fetchLiveExchangeRates() {
-  let usdInr = 92.72;
-  let eurInr = 99.93;
+  let usdInr = 92.79;
+  let eurInr = 99.33;
   let success = false;
+  let fxSource = 'baseline';
 
   const endpoints = [
-    'https://open.er-api.com/v6/latest/USD',
-    'https://api.frankfurter.app/latest?from=USD&to=INR,EUR',
-    'https://api.exchangerate-api.com/v4/latest/USD',
+    { name: 'open.er-api', url: 'https://open.er-api.com/v6/latest/USD' },
+    { name: 'frankfurter', url: 'https://api.frankfurter.app/latest?from=USD&to=INR,EUR' },
+    { name: 'exchangerate-api', url: 'https://api.exchangerate-api.com/v4/latest/USD' },
   ];
 
-  for (const url of endpoints) {
-    try {
-      const cacheBustUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
-      const res = await fetch(cacheBustUrl, { cache: 'no-cache', signal: AbortSignal.timeout(6000) });
-      if (!res.ok) continue;
-      const json = await res.json();
-      if (json.rates && json.rates.INR) {
-        usdInr = parseFloat(json.rates.INR.toFixed(2));
-        if (json.rates.EUR) {
-          eurInr = parseFloat((json.rates.INR / json.rates.EUR).toFixed(2));
-        }
-        success = true;
-        break;
+  for (const ep of endpoints) {
+    const json = await fetchJsonWithTimeout(ep.url, 4000);
+    if (json?.rates && isValidNumber(json.rates.INR, 50, 140)) {
+      usdInr = parseFloat(json.rates.INR.toFixed(2));
+      if (isValidNumber(json.rates.EUR, 0.2, 5)) {
+        eurInr = parseFloat((json.rates.INR / json.rates.EUR).toFixed(2));
       }
-    } catch {
-      // try next endpoint
+      success = true;
+      fxSource = ep.name;
+      break;
     }
   }
-  return { usdInr, eurInr, success };
+  return { usdInr, eurInr, success, fxSource };
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Step 2b: Try to fetch ICE Cotton live (may fail due to Yahoo CORS blocks)
-// Only used as upgrade if the price file is stale (>24h old)
-// ─────────────────────────────────────────────────────────────────────────────
-const YAHOO_CT_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/CT=F';
 
 async function parseYahooChart(res) {
   const json = await res.json();
   const price = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
-  return price && price > 50 && price < 200 ? parseFloat(price.toFixed(2)) : null;
+  return isValidNumber(price, 30, 250) ? parseFloat(price.toFixed(2)) : null;
 }
 
-export async function fetchLiveICECotton() {
-  let iceCottonPrice = 88.77;
-
-  // In development, we use the local Vite dev proxy to fetch live prices
-  if (import.meta.env.DEV) {
-    try {
-      const res = await fetch('/api-yahoo/v8/finance/chart/CT=F', {
-        signal: AbortSignal.timeout(6000)
-      });
-      if (res.ok) {
-        const price = await parseYahooChart(res);
-        if (price) {
-          return { price, success: true };
-        }
-      }
-    } catch {
-      // Fail silently in dev
-    }
+// Dev-mode real-time Yahoo proxy fetch for ICE Cotton & Brent Crude
+export async function fetchLiveYahooCommodities() {
+  if (!import.meta.env.DEV) {
+    return { icePrice: null, brentPrice: null, success: false };
   }
 
-  return { price: iceCottonPrice, success: false };
+  try {
+    const [ctRes, bzRes] = await Promise.all([
+      fetch('/api-yahoo/v8/finance/chart/CT=F', { signal: AbortSignal.timeout(4500) }).catch(() => null),
+      fetch('/api-yahoo/v8/finance/chart/BZ=F', { signal: AbortSignal.timeout(4500) }).catch(() => null)
+    ]);
+    const icePrice = ctRes?.ok ? await parseYahooChart(ctRes).catch(() => null) : null;
+    const brentPrice = bzRes?.ok ? await parseYahooChart(bzRes).catch(() => null) : null;
+    return {
+      icePrice,
+      brentPrice,
+      success: Boolean(icePrice || brentPrice)
+    };
+  } catch {
+    return { icePrice: null, brentPrice: null, success: false };
+  }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Main entry: fetchAllCottonData()
-// Priority:
-//   1. Newer of same-origin market-prices.json or raw.githubusercontent.com
-//   2. Live exchange rate API if feed > 4h old (CORS-friendly, works always)
-//   3. Live ICE Cotton proxy in dev if feed stale
-// ─────────────────────────────────────────────────────────────────────────────
 export async function fetchAllCottonData() {
   if (dataCache && Date.now() - lastFetchTime < CACHE_EXPIRY) {
     return dataCache;
   }
 
-  const priceFile = await fetchFromPriceFile();
+  const startedAt = Date.now();
 
-  let iceCottonPrice = 88.77;
-  let usdInr = 92.72;
-  let eurInr = 99.93;
-  let brentCrude = 87.26;
+  // Parallel race: JSON feed + live FX + live dev Yahoo
+  const [priceFile, cottonMetrics, liveRates, devCommodities] = await Promise.all([
+    fetchFromPriceFile(),
+    fetchCottonMetricsJson(),
+    fetchLiveExchangeRates(),
+    fetchLiveYahooCommodities()
+  ]);
+
+  let iceCottonPrice = 89.39;
+  let usdInr = 92.79;
+  let eurInr = 99.33;
+  let brentCrude = 89.60;
   let fileSuccess = false;
   let rateSuccess = false;
   let iceSuccess = false;
+  let priceSource = 'baseline';
+  let feedTimestamp = null;
 
   if (priceFile) {
     iceCottonPrice = priceFile.iceCottonCentsPerLb;
     usdInr = priceFile.usdInr;
     eurInr = priceFile.eurInr;
-    brentCrude = priceFile.brentCrude || brentCrude;
+    brentCrude = isValidNumber(priceFile.brentCrude, 35, 200) ? priceFile.brentCrude : brentCrude;
     fileSuccess = true;
+    rateSuccess = true;
+    iceSuccess = true;
+    priceSource = `${priceFile.source || 'file'} (${priceFile._originTag})`;
+    feedTimestamp = priceFile.lastUpdated || null;
+  }
 
-    // Check if file is fresh (<4 hours old; scheduled workflow updates every 2h)
-    const fileAge = priceFile.lastUpdated
-      ? Date.now() - new Date(priceFile.lastUpdated).getTime()
-      : Infinity;
-    const isFresh = fileAge < 4 * 60 * 60 * 1000;
+  // Upgrade with instant live FX rate if available
+  if (liveRates.success) {
+    usdInr = liveRates.usdInr;
+    eurInr = liveRates.eurInr;
+    rateSuccess = true;
+  }
 
-    if (isFresh) {
-      rateSuccess = true;
-      iceSuccess = true;
-    } else {
-      const [liveRates, liveIce] = await Promise.all([
-        fetchLiveExchangeRates(),
-        fetchLiveICECotton()
-      ]);
-      if (liveRates.success) {
-        usdInr = liveRates.usdInr;
-        eurInr = liveRates.eurInr;
-        rateSuccess = true;
-      } else {
-        rateSuccess = true; // still valid from file
-      }
-      if (liveIce.success) {
-        iceCottonPrice = liveIce.price;
-        iceSuccess = true;
-      } else {
-        iceSuccess = true; // use latest file value rather than breaking
-      }
-    }
-  } else {
-    // File not available — use full live fetch
-    const [rates, ice] = await Promise.all([
-      fetchLiveExchangeRates(),
-      fetchLiveICECotton(),
-    ]);
-    usdInr = rates.usdInr;
-    eurInr = rates.eurInr;
-    iceCottonPrice = ice.price;
-    rateSuccess = rates.success;
-    iceSuccess = ice.success;
+  // In localhost dev, upgrade with instant Yahoo live ticks if available
+  if (devCommodities.icePrice) {
+    iceCottonPrice = devCommodities.icePrice;
+    iceSuccess = true;
+    priceSource = 'yahoo-dev-realtime';
+    feedTimestamp = new Date().toISOString();
+  }
+  if (devCommodities.brentPrice) {
+    brentCrude = devCommodities.brentPrice;
   }
 
   let status = 'fallback';
-  if (fileSuccess && rateSuccess) status = 'live';
+  if ((fileSuccess || devCommodities.success) && rateSuccess) status = 'live';
   else if (fileSuccess || rateSuccess) status = 'partial';
 
   const result = {
-    exchangeRates: { usdInr, eurInr, success: rateSuccess || fileSuccess },
-    iceCotton: { price: iceCottonPrice, success: iceSuccess || fileSuccess },
-    brentCrude: brentCrude,
-    tradingEconomics: priceFile?.tradingEconomics || null,
+    exchangeRates: { usdInr, eurInr, success: rateSuccess },
+    iceCotton: { price: iceCottonPrice, success: iceSuccess },
+    brentCrude,
+    tradingEconomics: priceFile?.tradingEconomics || cottonMetrics?.trading_economics || null,
+    cottonMetrics,
     fetchTime: new Date(),
     status,
-    priceSource: priceFile?.source || (iceSuccess ? 'live-proxy' : 'baseline'),
-    priceFileAge: priceFile?.lastUpdated || null,
+    priceSource,
+    priceFileAge: feedTimestamp,
+    apiHealth: {
+      latencyMs: Date.now() - startedAt,
+      fileOrigin: priceFile?._originTag || 'offline',
+      fxSource: liveRates.fxSource,
+      commoditiesSource: devCommodities.icePrice ? 'yahoo-dev-realtime' : (priceFile?.source || 'baseline'),
+      tradingEconomicsActive: Boolean(priceFile?.tradingEconomics?.price_usd_lbs)
+    }
   };
 
   dataCache = result;
@@ -239,7 +232,8 @@ export function clearCache() {
 
 export default {
   fetchLiveExchangeRates,
-  fetchLiveICECotton,
+  fetchCottonMetricsJson,
+  fetchLiveYahooCommodities,
   fetchAllCottonData,
   clearCache,
 };

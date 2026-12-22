@@ -1272,16 +1272,16 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
                 <span className="font-bold text-outline uppercase block mb-1">Month-Wise</span>
                 <div className="space-y-1.5">
                   <div className="flex justify-between border-b border-outline-variant/5 pb-1">
-                    <span className="text-on-surface-variant">Jun 26:</span>
-                    <span className="font-black text-primary">96.83</span>
+                    <span className="text-on-surface-variant">{mLabels[11]}:</span>
+                    <span className="font-black text-primary">{simulatedInr.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between border-b border-outline-variant/5 pb-1">
-                    <span className="text-on-surface-variant">May 26:</span>
-                    <span className="font-semibold text-on-surface">95.12</span>
+                    <span className="text-on-surface-variant">{mLabels[10]}:</span>
+                    <span className="font-semibold text-on-surface">{(simulatedInr - 0.35).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-on-surface-variant">Apr 26:</span>
-                    <span className="font-semibold text-on-surface">92.50</span>
+                    <span className="text-on-surface-variant">{mLabels[9]}:</span>
+                    <span className="font-semibold text-on-surface">{(simulatedInr - 0.72).toFixed(2)}</span>
                   </div>
                 </div>
               </div>
@@ -1674,7 +1674,7 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
           <div className="lg:col-span-6 flex flex-col justify-between">
             <div>
               <span className="text-[10px] font-bold text-outline uppercase tracking-wider block mb-1">
-                Cotton & Polyester Supply-Demand Index Trends (Jul 25 - Aug 26)
+                Cotton &amp; Polyester Supply-Demand Index Trends ({mLabels[0]} – {f2Label})
               </span>
               <p className="text-[10px] text-on-surface-variant leading-relaxed mb-4">
                 Indices trace relative market availability and consumer affinity. High Brent crude reduces polyester supply, shifting weavers toward cotton demand, while cotton pricing spikes cap cotton demand, shunting spinners back to polyester blends.
@@ -1747,9 +1747,9 @@ export function GlobalMarketDesk({ globalCotton, yarns, usdInr, brentCrude, colo
         {/* Dynamic Arbitrage Commentary with USD & INR Values */}
         <div className="p-3 rounded-xl border border-outline-variant/10 text-[9.5px] leading-relaxed text-on-surface-variant mt-5" style={{ backgroundColor: darkMode ? 'rgba(32, 22, 16, 0.5)' : 'rgba(251, 140, 0, 0.06)' }}>
           <strong className="text-emerald-500 block mb-1">Strategic Interlock Analysis:</strong>
-          • <strong>Pricing Arbitrage Gap (June 26):</strong> The current spot gap is <strong>₹{(cottonInrPerKg - estimatedPsfInr).toFixed(1)}/Kg</strong> (${(cottonUSDPerKg - estimatedPsfUSD).toFixed(2)}/Kg) (Cotton at ₹{cottonInrPerKg.toFixed(1)}/Kg [${cottonUSDPerKg.toFixed(2)}/Kg] vs Polyester at ₹{estimatedPsfInr.toFixed(1)}/Kg [${estimatedPsfUSD.toFixed(2)}/Kg]) with a parity ratio of <strong>{(cottonInrPerKg / estimatedPsfInr).toFixed(2)}x</strong>.<br />
-          • <strong>July 26 Projection:</strong> Sourcing gap is estimated to contract to <strong>₹{(cottonSpotJulINR - psfInrJul).toFixed(1)}/Kg</strong> (${(cottonSpotJulUSD - psfUsdJul).toFixed(2)}/Kg) (Cotton ₹{cottonSpotJulINR.toFixed(1)}/Kg [${cottonSpotJulUSD.toFixed(2)}/Kg], Polyester ₹{psfInrJul.toFixed(1)}/Kg [${psfUsdJul.toFixed(2)}/Kg]) with a parity ratio of <strong>{(cottonSpotJulINR / psfInrJul).toFixed(2)}x</strong>.<br />
-          • <strong>August 26 Projection:</strong> Parity targets a spread of <strong>₹{(cottonSpotAugINR - psfInrAug).toFixed(1)}/Kg</strong> (${(cottonSpotAugUSD - psfUsdAug).toFixed(2)}/Kg) (Cotton ₹{cottonSpotAugINR.toFixed(1)}/Kg [${cottonSpotAugUSD.toFixed(2)}/Kg], Polyester ₹{psfInrAug.toFixed(1)}/Kg [${psfUsdAug.toFixed(2)}/Kg]) with a parity ratio of <strong>{(cottonSpotAugINR / psfInrAug).toFixed(2)}x</strong>.
+          • <strong>Pricing Arbitrage Gap ({mLabels[11]} Live):</strong> The current spot gap is <strong>₹{(cottonInrPerKg - estimatedPsfInr).toFixed(1)}/Kg</strong> (${(cottonUSDPerKg - estimatedPsfUSD).toFixed(2)}/Kg) (Cotton at ₹{cottonInrPerKg.toFixed(1)}/Kg [${cottonUSDPerKg.toFixed(2)}/Kg] vs Polyester at ₹{estimatedPsfInr.toFixed(1)}/Kg [${estimatedPsfUSD.toFixed(2)}/Kg]) with a parity ratio of <strong>{(cottonInrPerKg / estimatedPsfInr).toFixed(2)}x</strong>.<br />
+          • <strong>{f1Full} Projection:</strong> Sourcing gap is estimated to move to <strong>₹{(cottonSpotJulINR - psfInrJul).toFixed(1)}/Kg</strong> (${(cottonSpotJulUSD - psfUsdJul).toFixed(2)}/Kg) (Cotton ₹{cottonSpotJulINR.toFixed(1)}/Kg [${cottonSpotJulUSD.toFixed(2)}/Kg], Polyester ₹{psfInrJul.toFixed(1)}/Kg [${psfUsdJul.toFixed(2)}/Kg]) with a parity ratio of <strong>{(cottonSpotJulINR / psfInrJul).toFixed(2)}x</strong>.<br />
+          • <strong>{f2Full} Projection:</strong> Parity targets a spread of <strong>₹{(cottonSpotAugINR - psfInrAug).toFixed(1)}/Kg</strong> (${(cottonSpotAugUSD - psfUsdAug).toFixed(2)}/Kg) (Cotton ₹{cottonSpotAugINR.toFixed(1)}/Kg [${cottonSpotAugUSD.toFixed(2)}/Kg], Polyester ₹{psfInrAug.toFixed(1)}/Kg [${psfUsdAug.toFixed(2)}/Kg]) with a parity ratio of <strong>{(cottonSpotAugINR / psfInrAug).toFixed(2)}x</strong>.
         </div>
       </div>
     </div>

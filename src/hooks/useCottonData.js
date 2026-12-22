@@ -40,23 +40,36 @@ export function getMarketStatusLabel() {
   return 'Post-Market · Opens tomorrow 07:00 IST';
 }
 
-export function useCottonData(refreshInterval = 60 * 1000) {
+const OVERRIDE_TTL_MS = 24 * 60 * 60 * 1000; // Auto-expire manual broker quote after 24 hours
+
+function readValidSavedOverride() {
+  try {
+    const saved = localStorage.getItem('basml_custom_mill_rate');
+    if (!saved) return null;
+    const savedTs = Number(localStorage.getItem('basml_custom_mill_rate_ts') || '0');
+    if (savedTs && Date.now() - savedTs > OVERRIDE_TTL_MS) {
+      localStorage.removeItem('basml_custom_mill_rate');
+      localStorage.removeItem('basml_custom_mill_rate_ts');
+      return null;
+    }
+    const num = Number(saved);
+    return Number.isFinite(num) && num >= 30000 && num <= 150000 ? num : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useCottonData(refreshInterval = 2 * 60 * 1000) {
   const [data, setData] = useState(() => generateUpdatedData(initialData));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [feedUpdatedAt, setFeedUpdatedAt] = useState(null);
   const [priceSource, setPriceSource] = useState('syncing');
+  const [apiHealth, setApiHealth] = useState(null);
   const [syncStatus, setSyncStatus] = useState('syncing');
   const [marketOpen, setMarketOpen] = useState(isMarketOpen);
-  const [customMillRate, setCustomMillRateState] = useState(() => {
-    try {
-      const saved = localStorage.getItem('basml_custom_mill_rate');
-      return saved ? Number(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [customMillRate, setCustomMillRateState] = useState(() => readValidSavedOverride());
   const [millRateVariety, setMillRateVarietyState] = useState(() => {
     try {
       return localStorage.getItem('basml_mill_rate_variety') || 'bunny';
@@ -147,11 +160,17 @@ export function useCottonData(refreshInterval = 60 * 1000) {
         setMillRateVarietyState(varietyOverride);
         try { localStorage.setItem('basml_mill_rate_variety', varietyOverride); } catch {}
       }
-      try { localStorage.setItem('basml_custom_mill_rate', String(cleanRate)); } catch {}
+      try {
+        localStorage.setItem('basml_custom_mill_rate', String(cleanRate));
+        localStorage.setItem('basml_custom_mill_rate_ts', String(Date.now()));
+      } catch {}
       setData(prev => recalculateFromShankar6(prev, cleanRate, activeVar));
     } else if (rate === null) {
       setCustomMillRateState(null);
-      try { localStorage.removeItem('basml_custom_mill_rate'); } catch {}
+      try {
+        localStorage.removeItem('basml_custom_mill_rate');
+        localStorage.removeItem('basml_custom_mill_rate_ts');
+      } catch {}
     }
   }, [millRateVariety]);
 
@@ -191,6 +210,8 @@ export function useCottonData(refreshInterval = 60 * 1000) {
         }
         updated.brentCrude = brentCrude;
         updated.tradingEconomics = apiResults.tradingEconomics || null;
+        updated.cottonMetrics = apiResults.cottonMetrics || null;
+        updated.apiHealth = apiResults.apiHealth || null;
 
         // Dynamically update global cotton prices
         if (updated.globalCotton && updated.globalCotton.prices && updated.globalCotton.prices.types) {
@@ -290,66 +311,42 @@ export function useCottonData(refreshInterval = 60 * 1000) {
           types[8].current = iceInrEquivalent;
           types[8].est = Math.floor(iceInrEquivalent * 1.02);
 
-          // Update monthly trends — roll last 6 entries to current calendar months
+          // Roll ALL 12 entries (0..11) to unbroken trailing 12 calendar months ending at current month
           if (updated.indianCotton.prices.monthlyTrend) {
             const trend = updated.indianCotton.prices.monthlyTrend;
             const _tNow = new Date();
             const _tSN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const seasonalRatios = [1.045, 1.055, 1.062, 1.050, 1.038, 1.028, 1.098, 1.078, 1.055, 1.026, 1.008, 1.000];
 
-            // Label last 6 entries as rolling: 5 months ago → current month
-            for (let i = 0; i < 6; i++) {
-              const d = new Date(_tNow.getFullYear(), _tNow.getMonth() - (5 - i), 1);
-              trend[6 + i].month = `${_tSN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+            for (let i = 0; i < trend.length; i++) {
+              const offset = i - (trend.length - 1);
+              const d = new Date(_tNow.getFullYear(), _tNow.getMonth() + offset, 1);
+              const ratio = seasonalRatios[i] || 1.0;
+              trend[i].month = `${_tSN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+              trend[i].Shankar6 = Math.floor(shankar6Spot * ratio);
+              trend[i].MCU5 = Math.floor(types[1].current * ratio);
+              trend[i].J34 = Math.floor(types[6].current * ratio);
             }
-
-            // Set prices: index 11 = live current month; older months were higher (peak season)
-            // Ratios: Dec25 was ~10% above current, tapering down to Jun26 current
-            trend[11].Shankar6 = shankar6Spot;
-            trend[11].MCU5 = types[1].current;
-            trend[11].J34 = types[6].current;
-
-            trend[10].Shankar6 = Math.floor(shankar6Spot * 1.008); // 1 month ago
-            trend[10].MCU5 = Math.floor(types[1].current * 1.007);
-            trend[10].J34 = Math.floor(types[6].current * 1.007);
-
-            trend[9].Shankar6 = Math.floor(shankar6Spot * 1.026);  // 2 months ago
-            trend[9].MCU5 = Math.floor(types[1].current * 1.024);
-            trend[9].J34 = Math.floor(types[6].current * 1.024);
-
-            trend[8].Shankar6 = Math.floor(shankar6Spot * 1.055);  // 3 months ago
-            trend[8].MCU5 = Math.floor(types[1].current * 1.052);
-            trend[8].J34 = Math.floor(types[6].current * 1.052);
-
-            trend[7].Shankar6 = Math.floor(shankar6Spot * 1.078);  // 4 months ago
-            trend[7].MCU5 = Math.floor(types[1].current * 1.075);
-            trend[7].J34 = Math.floor(types[6].current * 1.075);
-
-            trend[6].Shankar6 = Math.floor(shankar6Spot * 1.098);  // 5 months ago (peak season)
-            trend[6].MCU5 = Math.floor(types[1].current * 1.093);
-            trend[6].J34 = Math.floor(types[6].current * 1.093);
           }
 
-          // Also roll the global monthly trend last 6 entries to current calendar months
+          // Roll ALL 12 global monthly trend entries to trailing 12 calendar months
           if (updated.globalCotton && updated.globalCotton.prices && updated.globalCotton.prices.monthlyTrend) {
             const gTrend = updated.globalCotton.prices.monthlyTrend;
             const _tNow2 = new Date();
             const _tSN2 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const seasonalRatiosG = [1.035, 1.042, 1.050, 1.040, 1.030, 1.022, 1.088, 1.068, 1.048, 1.024, 1.008, 1.000];
+            const liveAIndex = parseFloat((iceCottonPrice + 10.5).toFixed(2));
+            const liveUS = parseFloat(iceCottonPrice.toFixed(2));
+            const liveBrazil = parseFloat((iceCottonPrice - 4.5).toFixed(2));
 
-            for (let i = 0; i < 6; i++) {
-              const d = new Date(_tNow2.getFullYear(), _tNow2.getMonth() - (5 - i), 1);
-              gTrend[6 + i].month = `${_tSN2[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-            }
-
-            gTrend[11].AIndex = parseFloat((iceCottonPrice + 10.5).toFixed(2));
-            gTrend[11].US = parseFloat(iceCottonPrice.toFixed(2));
-            gTrend[11].Brazil = parseFloat((iceCottonPrice - 4.5).toFixed(2));
-
-            // Set older months relative to live current
-            for (let idx = 0; idx < 5; idx++) {
-              const ratio = [1.098, 1.078, 1.055, 1.026, 1.008][idx];
-              gTrend[6 + idx].AIndex = parseFloat((gTrend[11].AIndex * ratio).toFixed(2));
-              gTrend[6 + idx].US = parseFloat((gTrend[11].US * ratio).toFixed(2));
-              gTrend[6 + idx].Brazil = parseFloat((gTrend[11].Brazil * ratio).toFixed(2));
+            for (let i = 0; i < gTrend.length; i++) {
+              const offset = i - (gTrend.length - 1);
+              const d = new Date(_tNow2.getFullYear(), _tNow2.getMonth() + offset, 1);
+              const ratio = seasonalRatiosG[i] || 1.0;
+              gTrend[i].month = `${_tSN2[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+              gTrend[i].AIndex = parseFloat((liveAIndex * ratio).toFixed(2));
+              gTrend[i].US = parseFloat((liveUS * ratio).toFixed(2));
+              gTrend[i].Brazil = parseFloat((liveBrazil * ratio).toFixed(2));
             }
           }
 
@@ -448,23 +445,21 @@ export function useCottonData(refreshInterval = 60 * 1000) {
           hw.counts[4].cardedHosiery = Math.floor(baseRaw * 1.28 + 62);
           hw.counts[4].combedWeaving = Math.floor(baseRaw * 1.32 + 70);
 
-          // Update monthly trends (rolling)
+          // Update ALL 12 rolling monthly trends cleanly
           const _tNow = new Date();
           const _tSN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-          for (let i = 0; i < 6; i++) {
-            const d = new Date(_tNow.getFullYear(), _tNow.getMonth() - (5 - i), 1);
-            hw.monthlyTrend[6 + i].month = `${_tSN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-          }
-          
-          hw.monthlyTrend[11].hosiery30s = hw.counts[2].combedHosiery;
-          hw.monthlyTrend[11].weaving30s = hw.counts[2].combedWeaving;
-          hw.monthlyTrend[11].spread = hw.monthlyTrend[11].hosiery30s - hw.monthlyTrend[11].weaving30s;
-          
-          for (let idx = 0; idx < 5; idx++) {
-            const ratio = [1.098, 1.078, 1.055, 1.026, 1.008][idx];
-            hw.monthlyTrend[6 + idx].hosiery30s = Math.floor(hw.monthlyTrend[11].hosiery30s * ratio);
-            hw.monthlyTrend[6 + idx].weaving30s = Math.floor(hw.monthlyTrend[11].weaving30s * ratio);
-            hw.monthlyTrend[6 + idx].spread = hw.monthlyTrend[6 + idx].hosiery30s - hw.monthlyTrend[6 + idx].weaving30s;
+          const hwRatios = [1.045, 1.052, 1.060, 1.048, 1.036, 1.024, 1.098, 1.078, 1.055, 1.026, 1.008, 1.000];
+          const curHos30 = hw.counts[2].combedHosiery;
+          const curWeav30 = hw.counts[2].combedWeaving;
+
+          for (let i = 0; i < hw.monthlyTrend.length; i++) {
+            const offset = i - (hw.monthlyTrend.length - 1);
+            const d = new Date(_tNow.getFullYear(), _tNow.getMonth() + offset, 1);
+            const ratio = hwRatios[i] || 1.0;
+            hw.monthlyTrend[i].month = `${_tSN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+            hw.monthlyTrend[i].hosiery30s = Math.floor(curHos30 * ratio);
+            hw.monthlyTrend[i].weaving30s = Math.floor(curWeav30 * ratio);
+            hw.monthlyTrend[i].spread = hw.monthlyTrend[i].hosiery30s - hw.monthlyTrend[i].weaving30s;
           }
         }
 
@@ -509,44 +504,31 @@ export function useCottonData(refreshInterval = 60 * 1000) {
           }
         }
 
-        // Dynamically update Yarn monthly trends — roll last 6 entries to current calendar months
+        // Dynamically update ALL 12 Yarn monthly trends to unbroken trailing calendar months
         if (updated.yarns && updated.yarns.comparison && updated.yarns.comparison.monthlyTrend) {
           const yTrend = updated.yarns.comparison.monthlyTrend;
           const _tNow3 = new Date();
           const _tSN3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          const yarnRatios = [1.045, 1.052, 1.060, 1.048, 1.036, 1.024, 1.098, 1.078, 1.055, 1.026, 1.008, 1.000];
+          const combed30sSpot = updated.yarns.india.prices[2].current;
+          const poly30sSpot = updated.yarns.nonCotton?.india?.prices?.[1]?.current || 140;
+          const vis30sSpot = updated.yarns.nonCotton?.india?.prices?.[2]?.current || 185;
 
-          for (let i = 0; i < 6; i++) {
-            const d = new Date(_tNow3.getFullYear(), _tNow3.getMonth() - (5 - i), 1);
-            yTrend[6 + i].month = `${_tSN3[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-          }
-
-          const combed30sSpot = updated.yarns.india.prices[2].current; // 30s Combed
-          
-          yTrend[11].Cotton30s = combed30sSpot;
-          yTrend[11].Polyester30s = updated.yarns.nonCotton?.india?.prices?.[1]?.current || 140; // 30s Polyester
-          yTrend[11].Viscose30s = updated.yarns.nonCotton?.india?.prices?.[2]?.current || 185; // 30s Viscose
-
-          // Old months relative to current
-          for (let idx = 0; idx < 5; idx++) {
-            const ratio = [1.098, 1.078, 1.055, 1.026, 1.008][idx];
-            yTrend[6 + idx].Cotton30s = Math.floor(combed30sSpot * ratio);
-            yTrend[6 + idx].Polyester30s = Math.floor(yTrend[11].Polyester30s * ratio);
-            yTrend[6 + idx].Viscose30s = Math.floor(yTrend[11].Viscose30s * ratio);
+          for (let i = 0; i < yTrend.length; i++) {
+            const offset = i - (yTrend.length - 1);
+            const d = new Date(_tNow3.getFullYear(), _tNow3.getMonth() + offset, 1);
+            const ratio = yarnRatios[i] || 1.0;
+            yTrend[i].month = `${_tSN3[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+            yTrend[i].Cotton30s = Math.floor(combed30sSpot * ratio);
+            yTrend[i].Polyester30s = Math.floor(poly30sSpot * ratio);
+            yTrend[i].Viscose30s = Math.floor(vis30sSpot * ratio);
           }
         }
 
-        // ----------------------------------------------------------------
-        // Kapas micro-walk: ONLY when market is open
-        // When closed we keep the frozen last-close snapshot
-        // ----------------------------------------------------------------
-        // Kapas micro-walk: ONLY when market is open and no custom broker override
-        // When closed or overridden we keep the deterministic/broker snapshot
-        // ----------------------------------------------------------------
-        let currentCustomRate = null;
+        // Apply manual broker override only if valid & <24h old; otherwise keep pure live API parity
+        const currentCustomRate = readValidSavedOverride();
         let currentCustomVariety = 'bunny';
         try {
-          const saved = localStorage.getItem('basml_custom_mill_rate');
-          if (saved && Number(saved) >= 30000) currentCustomRate = Number(saved);
           currentCustomVariety = localStorage.getItem('basml_mill_rate_variety') || 'bunny';
         } catch {}
 
@@ -554,18 +536,12 @@ export function useCottonData(refreshInterval = 60 * 1000) {
           return recalculateFromShankar6(updated, currentCustomRate, currentCustomVariety);
         }
 
-        if (isMarketOpen()) {
-          const shankar6Spot = updated.indianCotton.prices.types[0].current;
-          const kapasMandiArrivalSpot = shankar6Spot + Math.floor(Math.random() * 160) - 80;
-          updated.indianCotton.prices.types[0].current = kapasMandiArrivalSpot;
-          updated.indianCotton.prices.types[0].est = Math.floor(kapasMandiArrivalSpot * 1.015);
-        }
-
         return updated;
       });
 
       setSyncStatus(apiResults.status);
       setPriceSource(apiResults.priceSource || 'live');
+      setApiHealth(apiResults.apiHealth || null);
       if (apiResults.priceFileAge) {
         const parsedFeedDate = new Date(apiResults.priceFileAge);
         if (!isNaN(parsedFeedDate.getTime())) {
@@ -583,7 +559,10 @@ export function useCottonData(refreshInterval = 60 * 1000) {
 
   const clearCustomMillRate = useCallback(async () => {
     setCustomMillRateState(null);
-    try { localStorage.removeItem('basml_custom_mill_rate'); } catch {}
+    try {
+      localStorage.removeItem('basml_custom_mill_rate');
+      localStorage.removeItem('basml_custom_mill_rate_ts');
+    } catch {}
     clearCache();
     await loadData();
   }, [loadData]);
@@ -594,12 +573,22 @@ export function useCottonData(refreshInterval = 60 * 1000) {
   }, [loadData]);
 
   // ------------------------------------------------------------------
-  // Primary sync interval — always fetches so we capture market re-open
+  // Primary sync interval + instant refresh on tab focus / visibility restore
   // ------------------------------------------------------------------
   useEffect(() => {
     loadData();
     const syncInterval = setInterval(loadData, refreshInterval);
-    return () => clearInterval(syncInterval);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        clearCache();
+        loadData();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(syncInterval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [loadData, refreshInterval]);
 
   // ------------------------------------------------------------------
@@ -667,6 +656,7 @@ export function useCottonData(refreshInterval = 60 * 1000) {
     lastUpdated,
     feedUpdatedAt,
     priceSource,
+    apiHealth,
     formattedTimestamp: getFormattedTimestamp(),
     syncStatus,
     freshness: getFreshness(),

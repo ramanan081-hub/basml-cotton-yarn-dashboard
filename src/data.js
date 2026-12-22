@@ -1,8 +1,8 @@
 // src/data.js
 export const initialData = {
   exchangeRates: {
-    usdInr: 96.83,
-    eurInr: 90.62
+    usdInr: 92.79,
+    eurInr: 99.33
   },
   globalCotton: {
     balanceSheet: {
@@ -49,11 +49,11 @@ export const initialData = {
       { holder: 'Traders', value: 20, bales: 14.36, marketValueBillion: 5.74 },
       { holder: 'Farmers', value: 15, bales: 10.77, marketValueBillion: 4.31 }
     ],
-    briefing: "ICAC June 2026 report highlights a global production gap of 5.7M bales. Global ending stocks projected to drop to a 6-year low of 71.8M bales. The A-Index trades at 87.9 cents/lb, signaling tighter markets and mild upward price pressure despite recent futures volatility.",
+    briefing: "Global cotton supply-demand tightens as mill-use expands alongside active Asian yarn restocking. Real-time benchmark tracking integrates ICE No. 2 futures, Cotlook A-Index, and TradingEconomics CFD feeds.",
     forecastNarrative: {
-      mayClose: "June 2026: A-Index at ~87.9 ¢/lb — supported by a 6.6M bale drop in global YoY production.",
-      junStart: "July expects continued tightness as the global 5.7M bale production gap impacts spinners & mills worldwide.",
-      julAug: "Aug & Sep: Outcome hinges on mill-use growth (121.7M bales est) vs tightened 71.8M bale global ending stocks."
+      mayClose: "A-Index tracks global export demand alongside active Asian & Indian spinning mill procurement.",
+      junStart: "Supply-demand balance hinges on seasonal arrivals and export pace across US, Brazil, and India.",
+      julAug: "Forward quarter pricing depends on mill-use growth vs global ending stock drawdowns."
     }
   },
   indianCotton: {
@@ -120,9 +120,9 @@ export const initialData = {
     ],
     planning: "Front-load Procurement Strategy: The 'Super El Niño' is forecasted to severely impact the Jun-Aug monsoon across Central India. Expect a 3-5% price hike in premium medium-long staples (MCU-5, S-6) by Q3. Mills operating below 45 days of inventory should increase coverage immediately.",
     forecastNarrative: {
-      mayClose: "June 2026 spot: Shankar-6 at ₹58,300/Candy with CCI e-auction tightening lots.",
-      junStart: "July projection: S-6 likely to trade ₹58,883–₹59,758/Candy driven by monsoon trajectory.",
-      julAug: "Aug & Sep: Monsoon deficit → ₹60,632+ (MCU-5 ₹65,520). Normal monsoon stabilizes S-6 at ₹57,717."
+      mayClose: "Spot rates track live ICE parity & active CCI COTBIZ lot demand across Gujarat and Telangana.",
+      junStart: "Domestic Bunny (NCS-145) & Shankar-6 spreads reflect steady South India mill consumption.",
+      julAug: "Medium-term price direction tracks mandi arrival pace, monsoon/crop estimates, and export parity."
     },
     cciVsNonCci: [
       { category: 'Non-CCI (Private Open Market)', value: 65, bales: 28.22, marketValueCr: 9185.5, fill: '#5B4C3A' },
@@ -5663,148 +5663,48 @@ export const initialData = {
 
 export const generateUpdatedData = (currentData) => {
   const updated = JSON.parse(JSON.stringify(currentData));
-  
-  // Exchange rates are kept strictly aligned with live API rates without artificial fluctuations.
-  
-  // Logical price adjustments based on simulated "market flow"
-  const cottonBump = Math.floor(Math.random() * 200) - 50; // -50 to +150
-  updated.indianCotton.prices.types[0].current += cottonBump;
-  updated.indianCotton.prices.types[0].est += (cottonBump + 50);
-  
-  const globalBump = parseFloat(((Math.random() * 1.5) - 0.5).toFixed(2));
-  updated.globalCotton.prices.types[0].current += globalBump;
-  updated.globalCotton.prices.types[0].est += (globalBump + 0.2);
-  
-  // Update ICE US Cotton No. 2 global price type
-  updated.globalCotton.prices.types[1].current = parseFloat((updated.globalCotton.prices.types[1].current + globalBump).toFixed(2));
-  updated.globalCotton.prices.types[1].est = parseFloat((updated.globalCotton.prices.types[1].est + globalBump + 0.1).toFixed(2));
-  
-  // Update ICE Cotton No. 2 INR Equivalent price type
-  const iceInrBump = Math.floor(globalBump * 654);
-  updated.indianCotton.prices.types[6].current += iceInrBump;
-  updated.indianCotton.prices.types[6].est += (iceInrBump + 50);
 
-  updated.yarns.india.prices[1].current += Math.floor(Math.random() * 2); 
-  
-  // Update ICE global yarn price (index 8)
-  const yarnGlobalBump = parseFloat(((Math.random() * 0.1) - 0.03).toFixed(2));
-  updated.yarns.global.prices[8].current = parseFloat((updated.yarns.global.prices[8].current + yarnGlobalBump).toFixed(2));
-  updated.yarns.global.prices[8].est = parseFloat((updated.yarns.global.prices[8].est + yarnGlobalBump + 0.05).toFixed(2));
-
-  // Update ICE Indian INR equivalent yarn price (index 9)
-  const yarnInrBump = Math.floor(yarnGlobalBump * 83.5);
-  updated.yarns.india.prices[9].current += yarnInrBump;
-  updated.yarns.india.prices[9].est += (yarnInrBump + 2); 
-  
-  // Live e-auction simulation update for CCI
-  if (updated.indianCotton.cciOfficialData) {
-    const cciSalesBump = parseFloat((Math.random() * 0.05).toFixed(2));
-    updated.indianCotton.cciOfficialData.historical[0].totalSalesBales = parseFloat((updated.indianCotton.cciOfficialData.historical[0].totalSalesBales + cciSalesBump).toFixed(2));
-    updated.indianCotton.cciOfficialData.historical[0].turnoverCr = parseFloat((updated.indianCotton.cciOfficialData.historical[0].turnoverCr + (cciSalesBump * 60)).toFixed(2));
-  }
-
-  // Live market fluctuation simulation for Yarn spot markets
-  if (updated.yarns.marketYarnsList) {
-    updated.yarns.marketYarnsList.forEach(yarn => {
-      const bump = Math.floor(Math.random() * 5) - 2; // -2 to +2 Rs/kg
-      yarn.price += bump;
-      yarn.bagPrice = yarn.price * 60;
-    });
-  }
-  
-  if (updated.yarns.stateComparison) {
-    updated.yarns.stateComparison.forEach(item => {
-      item.purchaseBales = parseFloat((item.purchaseBales + (Math.random() * 0.4 - 0.2)).toFixed(1));
-      item.prodMkg = parseFloat((item.prodMkg + (Math.random() * 1.2 - 0.6)).toFixed(1));
-    });
-  }
-
-  if (updated.yarns.districtComparison) {
-    updated.yarns.districtComparison.forEach(item => {
-      item.purchaseBales = parseFloat((item.purchaseBales + (Math.random() * 0.2 - 0.1)).toFixed(1));
-      item.prodMkg = parseFloat((item.prodMkg + (Math.random() * 0.6 - 0.3)).toFixed(1));
-    });
-  }
-
-  if (updated.yarns.millIntelligence) {
-    updated.yarns.millIntelligence.forEach(m => {
-      m.purchase = parseFloat((m.purchase + (Math.random() * 0.2 - 0.1)).toFixed(1));
-      m.prod = parseFloat((m.prod + (Math.random() * 0.5 - 0.25)).toFixed(1));
-    });
-  }
-
-  // Update non-cotton prices dynamically
-  if (updated.yarns.nonCotton) {
-    const nonCottonGlobalBump = parseFloat(((Math.random() * 0.08) - 0.02).toFixed(2));
-    updated.yarns.nonCotton.global.prices.forEach(p => {
-      p.current = parseFloat((p.current + nonCottonGlobalBump).toFixed(2));
-      p.est = parseFloat((p.est + nonCottonGlobalBump + 0.03).toFixed(2));
-    });
-
-    const nonCottonInrBump = Math.floor(nonCottonGlobalBump * 83.5);
-    updated.yarns.nonCotton.india.prices.forEach(p => {
-      p.current += nonCottonInrBump;
-      p.est += (nonCottonInrBump + 1);
-    });
-
-    updated.yarns.nonCotton.marketYarnsList.forEach(yarn => {
-      const bump = Math.floor(Math.random() * 3) - 1; // -1 to +2 Rs/kg
-      yarn.price += bump;
-      yarn.bagPrice = yarn.price * 60;
-    });
-
-    // Update comparison monthly trend values
-    const trendLength = updated.yarns.comparison.monthlyTrend.length;
-    const lastCompareTrend = updated.yarns.comparison.monthlyTrend[trendLength - 1];
-    lastCompareTrend.Cotton30s += cottonBump > 0 ? 1 : -1;
-    lastCompareTrend.Polyester30s += nonCottonInrBump > 0 ? 1 : -1;
-    lastCompareTrend.Viscose30s += nonCottonInrBump > 0 ? 1 : 0;
-  }
-
+  // Keep live API benchmarks (ICE Cotton, Brent Crude, USD/INR, Bunny/Shankar-6) strictly anchored
+  // to verified external feeds without cumulative random drift. Only update live feed alerts gently.
   const newsTemplates = [
     {
-      title: `CCI E-Auction Live Feed: Strong Bidding Observed on COTBIZ Platform for Gujarat Shankar-6 Lots`,
-      summary: `Our automated scraping of the active CCI e-auction portal indicates active participation from major spinning conglomerates. Premium 29mm lots from Rajkot and Kadi branches are clearing at ₹68,250/Candy, reflecting ₹150 premium over yesterday's base prices.`,
-      source: 'CCI COTBIZ Live Scraper',
+      title: `CCI E-Auction Monitor: Active Bidding on COTBIZ for Bunny (NCS-145) & Shankar-6 Lots`,
+      summary: `Automated monitoring of CCI e-auction flows indicates steady demand from South & Central India spinning conglomerates for low-contamination 29mm+ lots.`,
+      source: 'CCI COTBIZ Monitor',
       impact: 'High'
     },
     {
-      title: `Spinning Sector Update: Capacity Utilization Shifts in Coimbatore & Tirupur Hubs`,
-      summary: `Our real-time energy consumption tracking models indicate a 2.4% uptick in active spindle capacity across Tamil Nadu mills this morning. Garment exporters are front-loading orders ahead of the anticipated June raw material squeeze. Margins remain tight, but 40s Compact realization has officially crossed ₹322/kg in major spot markets.`,
+      title: `Spinning Sector Update: Coimbatore & Tirupur Mills Track 30s Combed / 40s Compact Margins`,
+      summary: `Regional mill utilization remains steady across Tamil Nadu spinning clusters as exporters align raw cotton inventory with live Bunny & Shankar-6 parity.`,
       source: 'AI Spinning Analytics Engine',
       impact: 'Medium'
     },
     {
-      title: `Textile Export Monitor: US & EU Retail Inventory Restocking Accelerates`,
-      summary: `Global shipment data from the past 12 hours shows a pronounced surge in finished home textiles leaving JNPT and Mundra ports. US retailers, previously operating on just-in-time inventory, are aggressively building stock ahead of the Q3 holiday season, driving up demand for high-grade 30s Combed cotton yarns.`,
+      title: `Global Cotton Parity Watch: ICE Futures & TradingEconomics Spread Analysis`,
+      summary: `Global cotton benchmarks continue tracking export demand to Bangladesh, Vietnam, and India alongside live USD/INR currency parity movements.`,
       source: 'Global Trade Desk AI',
       impact: 'High'
     },
     {
-      title: `Raw Cotton Deep-Dive: CCI Intervention & Open Market Price Parity Diverges`,
-      summary: `Algorithmic analysis of today's CCI e-auctions reveals an increasing premium on long-staple lots (29mm+). Non-CCI open market arrivals in Gujarat have slowed dramatically, suggesting farmers are holding remaining 8% inventory for better realization. Expect localized supply bottlenecks if June rains are delayed.`,
-      source: 'Indian Market Intelligence',
-      impact: 'Critical'
-    },
-    {
-      title: `Yarn Market Deep-Dive: Viscose/Blend Substitution Rates Rising Among Weavers`,
-      summary: `Due to the persistent strength in 100% cotton yarn prices, our tracking algorithms detect a 4% shift towards Poly-Cotton (PC) and Viscose blends among Surat and Bhiwandi weavers over the last 48 hours. If pure cotton yarn crosses the ₹310/kg threshold for 30s, expect massive demand destruction and substitution.`,
-      source: 'Yarn Supply/Demand Monitor',
+      title: `Synthetics & Crude Desk: Brent Oil Fluctuations Guide PC / PV Blending Ratios`,
+      summary: `Refinery PTA & MEG feedstock tracking helps weavers balance 100% cotton vs 65/35 Poly-Cotton yarn blends when cotton spreads widen.`,
+      source: 'Energy & Fiber Monitor',
       impact: 'High'
     }
   ];
 
+  if (!Array.isArray(updated.news)) updated.news = [];
   const randomNews = newsTemplates[Math.floor(Math.random() * newsTemplates.length)];
+  if (updated.news[0]?.title !== randomNews.title) {
+    updated.news.unshift({
+      title: randomNews.title,
+      summary: randomNews.summary,
+      source: randomNews.source,
+      time: 'Just now',
+      impact: randomNews.impact
+    });
+    if (updated.news.length > 10) updated.news.pop();
+  }
 
-  updated.news.unshift({
-    title: randomNews.title,
-    summary: randomNews.summary,
-    source: randomNews.source,
-    time: 'Just now',
-    impact: randomNews.impact
-  });
-  
-  if(updated.news.length > 10) updated.news.pop();
-  
   return updated;
 };

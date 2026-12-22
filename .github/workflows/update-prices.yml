@@ -1,9 +1,9 @@
-name: Update Market Prices (Every 2 Hours)
+name: Update Market Prices (Every 30 Mins)
 
 on:
   schedule:
-    # ── Refresh every 2 hours (12 times a day) ──
-    - cron: '0 */2 * * *'
+    # ── Fast refresh every 30 minutes (48 times daily) ──
+    - cron: '*/30 * * * *'
   workflow_dispatch:  # Allow manual trigger from GitHub Actions UI anytime
 
 permissions:
@@ -54,7 +54,7 @@ jobs:
 
       - name: Commit updated prices
         run: |
-          git add public/market-prices.json public/cotton_prices.json public/data/cotton_prices.json
+          git add public/market-prices.json public/cotton_prices.json public/data/cotton_prices.json public/data/history.json
           if git diff --staged --quiet; then
             echo "No price changes to commit"
           else

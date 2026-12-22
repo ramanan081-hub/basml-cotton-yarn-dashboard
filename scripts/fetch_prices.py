@@ -285,7 +285,39 @@ def fetch_live_market_data():
     with open(os.path.join(public_dir, "market-prices.json"), "w", encoding="utf-8") as f:
         json.dump(market_prices_data, f, indent=2)
 
-    print(f"SUCCESS: Updated market files at {timestamp}")
+    # 4. Append/update real daily historical time-series ledger (public/data/history.json)
+    history_path = os.path.join(data_dir, "history.json")
+    today_key = now_local.strftime("%Y-%m-%d")
+    history_entries = []
+    if os.path.exists(history_path):
+        try:
+            with open(history_path, "r", encoding="utf-8") as hf:
+                loaded = json.load(hf)
+                if isinstance(loaded, list):
+                    history_entries = loaded
+        except Exception:
+            history_entries = []
+
+    today_record = {
+        "date": today_key,
+        "updated_ist": timestamp,
+        "ice_cents": ice_cents,
+        "te_usd_lbs": te_data.get("price_usd_lbs") if te_data else ice_cents,
+        "usd_inr": usd_inr,
+        "brent_crude": brent_crude,
+        "bunny_spot": bunny_spot,
+        "shankar6_spot": shankar6_spot,
+        "mcu5_spot": mcu5_spot,
+        "yarn_30s_combed_cost": yarn_costs["30s_combed"]["total_cost"],
+        "yarn_30s_combed_market": yarn_costs["30s_combed"]["market_price"],
+    }
+    history_entries = [e for e in history_entries if e.get("date") != today_key]
+    history_entries.append(today_record)
+    history_entries = sorted(history_entries, key=lambda x: x.get("date", ""))[-365:]
+    with open(history_path, "w", encoding="utf-8") as hf:
+        json.dump(history_entries, hf, indent=2)
+
+    print(f"SUCCESS: Updated market files & history.json ({len(history_entries)} days) at {timestamp}")
     print(f"USD/INR: {usd_inr} ({er_source}) | ICE: {ice_cents} c/lb ({ice_source}) | Brent: ${brent_crude}")
     if te_data:
         print(f"TradingEconomics: {te_data.get('price_usd_lbs')} USd/Lbs | Day: {te_data.get('daily_change_pct')}% | Month: {te_data.get('monthly_change_pct')}% | YoY: {te_data.get('yearly_change_pct')}%")
