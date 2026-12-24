@@ -1,53 +1,53 @@
 {
-  "last_updated": "24 Dec 2026, 11:23 pm IST",
-  "iso_timestamp": "2026-12-24T17:53:34.998Z",
+  "last_updated": "25 Dec 2026, 4:08 am IST",
+  "iso_timestamp": "2026-12-24T22:38:13.026Z",
   "primary_focus_variety": "Bunny (NCS-145 / MECH-1)",
   "usd_inr": 92.83,
   "eur_inr": 99.43,
-  "brent_crude": 88.11,
-  "ice_cotton_cents": 88.62,
-  "ice_parity_candy": 64497,
-  "bunny_spot": 73232,
-  "shankar6_spot": 66818,
-  "mcu5_spot": 71495,
+  "brent_crude": 88.22,
+  "ice_cotton_cents": 88.19,
+  "ice_parity_candy": 64184,
+  "bunny_spot": 72877,
+  "shankar6_spot": 66494,
+  "mcu5_spot": 71148,
   "msp_floor": 61500,
   "trading_economics": {
     "source": "TradingEconomics",
     "url": "https://tradingeconomics.com/commodity/cotton",
-    "price_usd_lbs": 88.67,
-    "daily_change_pct": -0.87,
-    "monthly_change_pct": 6.87,
-    "yearly_change_pct": 38.11,
-    "summary": "Cotton fell to 88.67 USd/Lbs on December 24, 2026, down 0.87% from the previous day. Over the past month, Cotton's price has risen 6.87%, and is up 38.11% compared to the same time last year, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
+    "price_usd_lbs": 88.28,
+    "daily_change_pct": -1.31,
+    "monthly_change_pct": 6.4,
+    "yearly_change_pct": 37.5,
+    "summary": "Cotton fell to 88.28 USd/Lbs on December 24, 2026, down 1.31% from the previous day. Over the past month, Cotton's price has risen 6.40%, and is up 37.50% compared to the same time last year, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
   },
   "yarn_metrics": {
     "20s_carded": {
       "name": "20s Carded Cotton Yarn",
-      "clean_cotton": 206.47,
+      "clean_cotton": 205.47,
       "conversion": 42,
-      "total_cost": 248.47,
-      "market_price": 251
+      "total_cost": 247.47,
+      "market_price": 250
     },
     "30s_combed": {
       "name": "30s Combed Cotton Yarn",
-      "clean_cotton": 222.86,
+      "clean_cotton": 221.73,
       "conversion": 62,
-      "total_cost": 284.86,
-      "market_price": 299
+      "total_cost": 283.73,
+      "market_price": 298
     },
     "bunny_30s_combed": {
       "name": "30s Combed (Bunny NCS-145 Feed)",
-      "clean_cotton": 242.23,
+      "clean_cotton": 241,
       "conversion": 62,
-      "total_cost": 304.23,
-      "market_price": 303
+      "total_cost": 303,
+      "market_price": 302
     },
     "40s_compact": {
       "name": "40s Compact Cotton Yarn",
-      "clean_cotton": 230.02,
+      "clean_cotton": 228.83,
       "conversion": 92,
-      "total_cost": 322.02,
-      "market_price": 338
+      "total_cost": 320.83,
+      "market_price": 337
     }
   }
 }
