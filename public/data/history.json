@@ -79,15 +79,15 @@
   },
   {
     "date": "2026-12-28",
-    "updated_ist": "28 Dec 2026, 10:12 AM IST",
-    "ice_cents": 88.28,
-    "te_usd_lbs": 88.28,
-    "usd_inr": 93.5,
-    "brent_crude": 88.57,
-    "bunny_spot": 73479,
-    "shankar6_spot": 67043,
-    "mcu5_spot": 71736,
-    "yarn_30s_combed_cost": 285.66,
-    "yarn_30s_combed_market": 300
+    "updated_ist": "28 Dec 2026, 09:01 PM IST",
+    "ice_cents": 84.19,
+    "te_usd_lbs": 84.19,
+    "usd_inr": 93.48,
+    "brent_crude": 88.16,
+    "bunny_spot": 70059,
+    "shankar6_spot": 63922,
+    "mcu5_spot": 68397,
+    "yarn_30s_combed_cost": 274.69,
+    "yarn_30s_combed_market": 289
   }
 ]
