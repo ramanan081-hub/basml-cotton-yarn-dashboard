@@ -1,8 +1,8 @@
 {
   "iceCottonCentsPerLb": 83.55,
   "usdInr": 93.57,
-  "eurInr": 99.41,
-  "brentCrude": 87.01,
+  "eurInr": 99.42,
+  "brentCrude": 86.48,
   "bunnyCandyInr": 69592,
   "shankar6CandyInr": 63497,
   "tradingEconomics": {
@@ -14,7 +14,7 @@
     "yearly_change_pct": null,
     "summary": "Cotton fell to 82.88 USd/Lbs on December 29, 2026, down 1.56% from the previous day. Over the past month, Cotton's price has fallen 2.36%, but it is still 28.86% higher than a year ago, according to trading on a contract for difference (CFD) that tracks the benchmark market for this commodity."
   },
-  "lastUpdated": "2026-12-29T20:20:23.731Z",
+  "lastUpdated": "2026-12-30T01:29:19.324Z",
   "source": "yahoo-CT=F",
   "erSource": "yahoo-finance-live",
   "note": "Auto-updated every 2 hours by GitHub Actions (Yahoo Finance + TradingEconomics + Open ER-API)."
