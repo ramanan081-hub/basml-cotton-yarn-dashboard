@@ -131,15 +131,15 @@
   },
   {
     "date": "2027-01-01",
-    "updated_ist": "01 Jan 2027, 09:30 AM IST",
+    "updated_ist": "01 Jan 2027, 06:00 PM IST",
     "ice_cents": 78.29,
-    "te_usd_lbs": 84.22,
-    "usd_inr": 93.63,
+    "te_usd_lbs": 84.24,
+    "usd_inr": 93.56,
     "brent_crude": 90.26,
-    "bunny_spot": 65254,
-    "shankar6_spot": 59538,
-    "mcu5_spot": 63706,
-    "yarn_30s_combed_cost": 259.28,
+    "bunny_spot": 65205,
+    "shankar6_spot": 59494,
+    "mcu5_spot": 63659,
+    "yarn_30s_combed_cost": 259.12,
     "yarn_30s_combed_market": 274
   }
 ]
