@@ -141,5 +141,18 @@
     "mcu5_spot": 63659,
     "yarn_30s_combed_cost": 259.12,
     "yarn_30s_combed_market": 274
+  },
+  {
+    "date": "2027-01-02",
+    "updated_ist": "02 Jan 2027, 03:40 AM IST",
+    "ice_cents": 78.29,
+    "te_usd_lbs": 84.23,
+    "usd_inr": 93.55,
+    "brent_crude": 90.26,
+    "bunny_spot": 65198,
+    "shankar6_spot": 59487,
+    "mcu5_spot": 63651,
+    "yarn_30s_combed_cost": 259.1,
+    "yarn_30s_combed_market": 274
   }
 ]
